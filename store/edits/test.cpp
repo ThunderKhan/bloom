@@ -1,3 +1,4 @@
+#define BLOOM_EDIT_TEST
 #include "files.h"
 #include "editor.h"
 #include <cassert>
@@ -108,7 +109,12 @@ int main() {
     assert(std::filesystem::create_directory(dir));
     auto source = dir / L"screen.mp4";
     std::ofstream(source, std::ios::binary) << "synthetic-sealed-bytes";
-    exercise(dir);
+    try { exercise(std::filesystem::canonical(dir)); }
+    catch (Fault fault) {
+        std::cerr << "unexpected fault " << static_cast<int>(fault) << " at check "
+                  << failedCheck << ", system code " << systemError << '\n';
+        return 1;
+    }
     std::ifstream media(source, std::ios::binary);
     assert(string(std::istreambuf_iterator<char>(media), {}) == "synthetic-sealed-bytes");
     media.close();

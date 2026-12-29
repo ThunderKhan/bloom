@@ -19,9 +19,21 @@ using std::vector;
 constexpr size_t limit = 16 * 1024 * 1024;
 
 enum class Fault { InvalidProject, InvalidState, Stale, Busy, DiskLow };
+#ifdef BLOOM_EDIT_TEST
+inline int failedCheck;
+inline unsigned long systemError;
+inline void require(bool ok, Fault fault = Fault::InvalidProject, int line = __builtin_LINE()) {
+    if (!ok) {
+        failedCheck = line;
+        systemError = GetLastError();
+        throw fault;
+    }
+}
+#else
 inline void require(bool ok, Fault fault = Fault::InvalidProject) {
     if (!ok) throw fault;
 }
+#endif
 
 struct Project {
     string id;
