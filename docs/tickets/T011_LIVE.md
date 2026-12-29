@@ -4,9 +4,9 @@
 | --- | --- |
 | ID | T011 |
 | Type / priority | Frontend slice / P0 |
-| Status | DRAFT |
-| Owner / reviewer | Unassigned / Unassigned |
-| Branch / worktree | ticket/T011 / ../bloom-T011 (planned) |
+| Status | IN_REVIEW |
+| Owner / reviewer | Live builder / Coordinator |
+| Branch / worktree | ticket/T011 / isolated GitHub branch |
 | Parallel wave | C |
 | Prerequisites | Independent PASS and integration of [T002](T002_CONTRACT.md) |
 | Requirement | [FR-011](../REQUIREMENTS.md) |
@@ -37,8 +37,6 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — pending
-- Commands, inputs, expected and observed results — pending
-- Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — pending assignment
-- Integrated revision and evidence link — pending
+- Based on 8944d806c06b546b7cb38907cdbe58f2639f2167. Candidate SHA and CI evidence on the ticket/T011 pull request.
+- Owned ui/live, this ticket and delegated .github/workflows/live.yml. See [reproduction](../../ui/live/README.md).
+- Independent review and integration pending. T018 must verify decoded pixels, actual shell and shortcut delivery. T023 owns attended accessibility checks.
