@@ -39,7 +39,6 @@ pub struct Clip {
     reduced: bool = false
 }
 
-@derive(Copy)
 pub struct Layout {
     screen: Rect
     camera: Rect
@@ -47,7 +46,6 @@ pub struct Layout {
     circular: bool
 }
 
-@derive(Copy)
 pub struct Plan {
     source_us: i64
     before: Layout
@@ -126,13 +124,19 @@ pub fn plan(clip: Clip, out_us: i64, cues: [Cue], marks: [Focus]) -> Option<Plan
         if c.at_us < last { return .None }
         last = c.at_us
         if c.at_us >= clip.end_us { continue }
-        if i + 1 < cues.len() && cues[i+1].at_us < clip.end_us {
-            let next = cues[i+1]
-            if next.at_us < c.at_us { return .None }
-            if next.at_us == c.at_us { continue }
-            if c.at_us != 0 && next.at_us - c.at_us < 200000 {
-                if c.live && next.live { continue }
-                return .None
+        // Resolve equal-time overrides before comparing adjacent winners.
+        // Look through trimOut for live coalescing, but never render that cue.
+        if i + 1 < cues.len() {
+            let at = cues[i+1].at_us
+            if at < c.at_us { return .None }
+            if at == c.at_us { continue }
+            if c.at_us != 0 && at - c.at_us < 200000 {
+                let j = i + 1
+                while j + 1 < cues.len() && cues[j+1].at_us == at {
+                    j += 1
+                }
+                if c.live && cues[j].live { continue }
+                if at < clip.end_us { return .None }
             }
         }
         if c.scene != .Screen && (clip.camera_h <= 0 || clip.camera_w < clip.camera_h ||
@@ -160,6 +164,6 @@ pub fn plan(clip: Clip, out_us: i64, cues: [Cue], marks: [Focus]) -> Option<Plan
         }
     }
     let after = layout(clip, current)
-    let before = if weight == 1.0 { after } else { layout(clip, previous) }
+    let before = if weight == 1.0 { layout(clip, current) } else { layout(clip, previous) }
     .Some(Plan { source_us: time, before, after, after_weight: weight, screen_uv: uv })
 }

@@ -71,3 +71,20 @@ test "coalesce live cues and preserve fade on a short trim" {
     b.live = false
     assert plan(clip, 0, [a,b,c], []) is .None
 }
+
+test "trimming cannot resurrect a coalesced bubble" {
+    let a = Cue { at_us: 0, scene: .Screen }
+    let b = Cue { at_us: 500000, scene: .Bubble, live: true }
+    let c = Cue { at_us: 600000, scene: .Presenter, live: true }
+    let clip = demo()
+    clip.start_us = 0
+    let .Some(full) = plan(clip, 550000, [a,b,c], []) else { assert false
+        return }
+    let replacement = Cue { at_us: 600000, scene: .Split }
+    assert plan(clip, 550000, [a,b,c,replacement], []) is .None
+    clip.end_us = 600000
+    let .Some(trimmed) = plan(clip, 550000, [a,b,c], []) else { assert false
+        return }
+    assert full.after.camera.w == 0.0 && trimmed.after.camera.w == 0.0
+    assert full.after_weight == trimmed.after_weight
+}
