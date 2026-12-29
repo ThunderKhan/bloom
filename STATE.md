@@ -10,6 +10,7 @@ Only the integration coordinator edits this ledger. Assignment, evidence, blocke
 | --- | --- | --- | --- | --- | --- | --- |
 | [T000](docs/tickets/T000_ABI.md) | DONE | ABI builder | ABI reviewer | ticket/T000 | [two Windows jobs](https://github.com/ThunderKhan/bloom/actions/runs/52452882308) | PR #2 ea13969 |
 | [T001](docs/tickets/T001_MEDIA.md) | BLOCKED | Media builder | Media reviewer | ticket/T001 | [Synthetic Windows control](https://github.com/ThunderKhan/bloom/actions/runs/52452935654), physical evidence missing | PR #3 draft |
+| [T026](docs/tickets/T026_STIMULUS.md) | IN_REVIEW | Fixture builder | Fixture reviewer | ticket/T026 | [Raw inputs](proof/fixture/README.md) | Pending |
 | [T002](docs/tickets/T002_CONTRACT.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
 | [T003](docs/tickets/T003_CLOCK.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
 | [T004](docs/tickets/T004_SESSION.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |

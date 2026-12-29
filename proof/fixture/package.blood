@@ -1,0 +1,4 @@
+Package {
+    name: "bloom_fixture"
+    entry: "bloom_fixture.main"
+}

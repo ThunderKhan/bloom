@@ -19,7 +19,8 @@ The [ticket rules](tickets/00_TICKET_SYSTEM.md) govern promotion, ownership and 
 | --- | --- | --- | --- | --- |
 | A | [T000](tickets/T000_ABI.md) | Blood host boundary | None | `proof/abi/` |
 | A | [T001](tickets/T001_MEDIA.md) | Concurrent media feasibility | None | `proof/media/` |
-| B | [T002](tickets/T002_CONTRACT.md) | Freeze executable seams | [T000](tickets/T000_ABI.md), [T001](tickets/T001_MEDIA.md) | `shared/` |
+| A | [T026](tickets/T026_STIMULUS.md) | Independent F1 and F2 stimulus | None | `proof/fixture/` |
+| B | [T002](tickets/T002_CONTRACT.md) | Freeze executable seams | [T000](tickets/T000_ABI.md), [T001](tickets/T001_MEDIA.md), [T026](tickets/T026_STIMULUS.md) | `shared/` |
 | C | [T003](tickets/T003_CLOCK.md) | Active time mapping | [T002](tickets/T002_CONTRACT.md) | `core/clock/` |
 | C | [T004](tickets/T004_SESSION.md) | Session state transitions | [T002](tickets/T002_CONTRACT.md) | `core/session/` |
 | C | [T005](tickets/T005_DISPLAY.md) | Selected display capture | [T002](tickets/T002_CONTRACT.md) | `windows/display/` |
