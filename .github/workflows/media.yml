@@ -1,0 +1,21 @@
+name: Media feasibility
+on:
+  pull_request:
+    paths:
+      - 'proof/media/**'
+      - '.github/workflows/media.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build both probes and verify only synthetic inputs
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip -OutFile tools.zip
+          ./proof/media/run.ps1 -FFmpegZip tools.zip
