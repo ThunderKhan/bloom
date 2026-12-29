@@ -1,0 +1,95 @@
+namespace bloom_clock
+
+// All inputs use a common monotonic epoch. None is a rejected sample or
+// impossible conversion, never a timestamp of zero.
+@derive(Copy)
+pub struct Span {
+    wall_start: i64
+    wall_end: i64
+    active_start: i64
+}
+
+@derive(Copy)
+pub struct Window {
+    first: i64
+    end_exclusive: i64
+}
+
+@derive(Copy)
+pub struct Reading {
+    position: i64
+    time_us: i64
+}
+
+@derive(Copy)
+pub struct Rate {
+    input_frames: i64
+    output_frames: i64
+    error_frames: i64
+}
+
+priv fn plus(a: i64, b: i64) -> Option<i64> {
+    if a < 0 || b < 0 || a > 9223372036854775807 - b { return .None }
+    .Some(a + b)
+}
+
+// Divide before multiplying. Restrict both factors to 1 GHz or less
+// so the remainder product and rounding correction always fit.
+priv fn convert(value: i64, mul: i64, divisor: i64, ceil: bool) -> Option<i64> {
+    if value < 0 || mul <= 0 || divisor <= 0 || mul > 1000000000 || divisor > 1000000000 {
+        return .None
+    }
+    let whole = value / divisor
+    if whole > 9223372036854775807 / mul { return .None }
+    let adjust: i64 = if ceil { divisor - 1 } else { 0 }
+    plus(whole * mul, ((value % divisor) * mul + adjust) / divisor)
+}
+
+// Subtract the epoch first, preserving sub-microsecond phase on large counters.
+pub fn counter_us(origin: i64, current: i64, frequency: i64) -> Option<i64> {
+    if origin < 0 || current < origin { return .None }
+    convert(current - origin, 1000000, frequency, false)
+}
+
+pub fn active_end(span: Span) -> Option<i64> {
+    if span.wall_start < 0 || span.wall_end <= span.wall_start { return .None }
+    plus(span.active_start, span.wall_end - span.wall_start)
+}
+
+pub fn following(prior: Span, start_us: i64, end_us: i64) -> Option<Span> {
+    let .Some(base) = active_end(prior) else { return .None }
+    if start_us < prior.wall_end { return .None }
+    let next = Span { wall_start: start_us, wall_end: end_us, active_start: base }
+    if active_end(next) is .None { return .None }
+    .Some(next)
+}
+
+pub fn project_us(span: Span, wall_us: i64) -> Option<i64> {
+    if active_end(span) is .None { return .None }
+    if wall_us < span.wall_start || wall_us >= span.wall_end { return .None }
+    plus(span.active_start, wall_us - span.wall_start)
+}
+
+pub fn tick_us(index: i64, hz: i64) -> Option<i64> {
+    convert(index, 1000000, hz, false)
+}
+
+// The first tick with floor(n * 1e6 / hz) >= t is ceil(t * hz / 1e6).
+// Both indices stay global. Never round the duration of a single group.
+pub fn ticks(start_us: i64, end_us: i64, hz: i64) -> Option<Window> {
+    if end_us < start_us { return .None }
+    let .Some(first) = convert(start_us, hz, 1000000, true) else { return .None }
+    let .Some(last) = convert(end_us, hz, 1000000, true) else { return .None }
+    .Some(Window { first, end_exclusive: last })
+}
+
+// Call on two observations from the same uninterrupted, already mapped
+// active interval. An endpoint reset requires a new pair of observations.
+pub fn measure(a: Reading, b: Reading, discontinuity: bool) -> Option<Rate> {
+    if discontinuity || a.position < 0 || b.position <= a.position { return .None }
+    let .Some(window) = ticks(a.time_us, b.time_us, 48000) else { return .None }
+    let output = window.end_exclusive - window.first
+    if output == 0 { return .None }
+    let input = b.position - a.position
+    .Some(Rate { input_frames: input, output_frames: output, error_frames: input - output })
+}
