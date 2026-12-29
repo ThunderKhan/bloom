@@ -118,6 +118,7 @@ static void run(bool attended) {
     std::cout << "Writer pair opened and finalized. Input devices still closed.\n";
 #ifdef BLOOM_ATTENDED
     std::future<void> devices;
+    if (attended) std::cout << "Start the 30 s marker movie within 4 seconds." << std::endl;
     if (attended) devices = std::async(std::launch::async, exerciseDevices);
 #else
     (void)attended;

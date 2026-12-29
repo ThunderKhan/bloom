@@ -14,7 +14,7 @@ On Windows use python in place of python3. The control generates two small CPU-e
 
 ## Windows synthetic writers
 
-Use an x64 Visual Studio 2022 Developer PowerShell with Windows SDK 10.0.26100.0, C++/WinRT headers and Media Foundation. From the repository root, run each experiment in a fresh local temp directory. Compilation failures and missing Windows media components are explicit blockers.
+Use an x64 Visual Studio Developer PowerShell with Windows SDK 10.0.26100.0, C++/WinRT headers and Media Foundation. From the repository root, run each experiment in a fresh local temp directory. Compilation failures and missing Windows media components are explicit blockers.
 
 ~~~powershell
 $src = (Resolve-Path proof/media).Path
@@ -24,12 +24,14 @@ cl /nologo /std:c++20 /EHsc /W4 /Febloom-media.exe "$src/probe.cpp"
 if ($LASTEXITCODE) { throw 'Build failed' }
 .\bloom-media.exe synthetic
 if ($LASTEXITCODE) { throw 'Synthetic writers failed' }
-python "$src/check.py" --native bloom-media-output
+python "$src/check.py" --native bloom-media-output --kill-test .\bloom-media.exe
 if ($LASTEXITCODE) { throw 'Independent decode failed' }
 Pop-Location
 ~~~
 
-A bogus codec must fail negotiation before input devices open. Two real writer instances must encode and finalize a test pair. Then separate 1080p and 720p NV12 streams run on a common 30 Hz schedule with independent H.264 writers. Inspect wall times at each boundary for growing backlog. Native hardware transforms are requested, never assumed. Independent decode uses the same checks as Linux with actual Media Foundation clips. AAC mux and interrupted comparisons in check.py always use FFmpeg. Repeat the native run in another clean directory, manually terminating the synthetic process after two sealed groups. Inspect groups 0 and 1 with ffprobe and independently decode each with ffmpeg -v error -xerror -i FILE -f null -. Preserve all failures in the report.
+A bogus codec must fail negotiation before input devices open. Two real writer instances must encode and finalize a test pair. Then separate 1080p and 720p NV12 streams run on a common 30 Hz schedule with independent H.264 writers. Inspect wall times at each boundary for growing backlog. Native hardware transforms are requested, never assumed. Independent decode uses the same checks as Linux with actual Media Foundation clips. Media Foundation encodes the stereo tone into tone.mp4 at 48 kHz. FFmpeg only remuxes that track with the screen groups before independent decoding. The timing check includes any priming the decoder exposes. The --kill-test option runs the supplied local executable in synthetic mode in the temporary directory, kills it immediately after group 1 is reported sealed, then decodes both completed pairs. Only supply the trusted binary just built. Preserve failures in the report.
+
+On GitHub the isolated windows-2025 job compiles both variants but only launches the synthetic binary. It uses a digest-pinned [FFmpeg 9.1 test distribution](https://github.com/GyanD/codexffmpeg/releases/tag/9.1) on a disposable runner. No FFmpeg executable, media or development dependencies ship with Bloom.
 
 ## Attended device probe only
 
@@ -41,11 +43,17 @@ if ($LASTEXITCODE) { throw 'Build failed' }
 .\attended.exe attended
 ~~~
 
-Read the prompt and type YES only after checking all four input sources. This separate build drains WGC, a Media Foundation Source Reader and both WASAPI endpoints during synthetic encoding. It reports counts and timestamp spans. It discards input content immediately. Use Ctrl+C to abort if a driver stalls or a source changes. Close the process before reviewing and removing the temporary output directory. Never publish raw device data or local paths.
+Prepare this 30 s synthetic stimulus before starting. It contains a central white square for 200 ms and a 100 ms audible tone every five seconds, beginning at second 2. Use comfortable volume, a quiet room and a display safe for participants. Keep the pointer and player controls away from the center. Aim the test camera at the center of this display, with the test microphone close to the speaker. Use ordinary local playback with audio effects off.
+
+~~~powershell
+ffmpeg -f lavfi -i "color=black:size=1280x720:rate=30:duration=30,drawbox=x=320:y=180:w=640:h=360:color=white:t=fill:enable='lt(mod(t+3,5),0.2)'" -f lavfi -i "aevalsrc=if(lt(mod(t+3\,5)\,0.1)\,0.2*sin(2*PI*1000*t)\,0):s=48000:d=30" -c:v libx264 -c:a aac stimulus.mp4
+~~~
+
+Type YES only after checking all four input sources. On the start prompt play the movie full screen within four seconds. The 36 s device probe runs alongside the synthetic writers. It samples center green levels and first-channel audio threshold crossings, keeping only event times. Camera RGB32 must be tightly packed and both endpoint mixes float32. Unsupported formats, absent [QPC camera time](https://learn.microsoft.com/en-us/windows/win32/medfound/mfsampleextension-devicetimestamp), wrong pulse count or timing faults prevent approval. Initial dark and quiet samples arm the detectors. The script compares six actual onsets, preserving initial latency. Review the four worst absolute offsets, screen/mix, camera/mic, screen/camera and screen/mic. Do not compensate away an offset. Noise, player A/V delay, monitor latency or automatic camera exposure can affect these measurements. Repeat any doubtful trial with a calibrated source. Ctrl+C aborts a stalled probe. Close before removing the temporary output directory. Never publish raw device data or local paths.
 
 ## Decision and next evidence
 
-Record the sanitized OS build, CPU, RAM, GPU and driver, SSD, display format, SDK and compiler, encoder path, invocation, revision and observations. The native prototype does **not** yet correlate a physical flash and tone or feed measured live inputs to the encoders. Before signoff, instrument a synchronized synthetic rig, calibrate camera time against the performance counter, and measure the decoded offset across all six groups including boundary delays. Confirm Media Foundation AAC compatibility and repeat forced interruption with native sinks. Report FAIL for any duplicate, missing tick, lost committed group or offset over 80 ms. Missing data means INCONCLUSIVE. Do not promote T002.
+Record the sanitized OS build, CPU, RAM, GPU and driver, SSD, display format, SDK and compiler, encoder path, invocation, revision and observations. The timing probe correlates live onsets in memory. The writers receive synthetic markers only. Before signoff verify live QPC correlation on physical hardware and compare it with the independently decoded synthetic results across all six groups. These separate checks cannot certify an integrated capture-to-export pipeline. Repeat the native synthetic control on the same desktop and retain the offset and interruption results. Report FAIL for any duplicate, missing tick, lost committed group or offset over 80 ms. Missing data means INCONCLUSIVE. Do not promote T002.
 
 [OBS guidance](https://obsproject.com/tools/analyzer) motivates comparing MKV recovery with unfinalized MP4. Rolling files limit damage to the current group but incur repeated encoder startup. MKV may simplify interruption recovery but requires a separate tested writer, remux path and distribution review. Run that alternative if the native gate shows gaps, backlog or failed recovery.
 

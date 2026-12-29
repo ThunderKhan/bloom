@@ -84,6 +84,10 @@ def inspect(path, first, count, camera=False):
     return flashes
 
 
+def within_budget(offset_samples):
+    return abs(offset_samples) <= 3840  # 80 ms at 48 kHz
+
+
 def export(folder):
     manifest = folder / "screen.txt"
     manifest.write_text("".join(f"file 'screen-{i}.mp4'\n" for i in range(6)))
@@ -110,7 +114,7 @@ def export(folder):
             onsets.append(i)
     check(len(onsets) == len(flashes), "wrong pulse count")
     drift = max(abs(a - round(b * 48000)) for a, b in zip(onsets, flashes))
-    check(drift <= 3840, "AAC offset exceeds 80 ms")
+    check(within_budget(drift), "AAC offset exceeds 80 ms")
     print(f"AAC pulse offset {drift / 48:.1f} ms (10 ms bins)")
 
 
@@ -119,6 +123,9 @@ def main():
     parser.add_argument("--native", type=Path, help="probe.cpp synthetic output directory")
     parser.add_argument("--kill-test", type=Path, help="synthetic probe executable")
     args = parser.parse_args()
+    for sign in (-1, 1):
+        check(within_budget(sign * 3840), "80 ms is inclusive")
+        check(not within_budget(sign * 3841), "one sample beyond the limit")
     print(run("ffmpeg", "-version").decode().splitlines()[0])
     check(not encoder_supported("missing_bloom_encoder"), "negative preflight")
     check(encoder_supported("libx264") and encoder_supported("aac"), "encoders unavailable")

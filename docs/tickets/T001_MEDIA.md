@@ -5,7 +5,7 @@
 | ID | T001 |
 | Type / priority | Feasibility / P0 |
 | Status | BLOCKED |
-| Owner / reviewer | Media builder / Fresh reviewer pending |
+| Owner / reviewer | Media builder / Independent media reviewer |
 | Branch / worktree | ticket/T001 / ../bloom-T001 |
 | Parallel wave | A |
 | Prerequisites | Approval and assignment only |
@@ -39,5 +39,5 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 - Baseline 1dcc2346e06e1c9516efc79044800c31631e8738. Candidate and review evidence in the associated PR. Changed this ticket and [proof/media](../../proof/media/README.md).
 - Linux x86-64, Python 3.12.16 and FFmpeg 7.1.6. Ran `python3 proof/media/check.py`. Observed 1,800 correct ticks across 12 independent synthetic groups, AAC pulse offset 0 ms at 10 ms resolution, two completed groups playable after interruption. Single-file probe exited 1.
-- Hardware verdict INCONCLUSIVE. Windows compilation, physical camera calibration, native AAC and attended continuity and recovery remain unverified. See the experiment guide for the remaining work. Builder retains ownership until evidence and independent review are available.
+- Hardware verdict INCONCLUSIVE. [Windows synthetic control](https://github.com/ThunderKhan/bloom/actions/runs/52453156550) compiled both variants, passed 1,800 frame checks, native AAC at 0 ms in 10 ms bins, and recovered two finalized pairs after killing the native writer. Physical camera calibration and attended continuity remain unverified. See the experiment guide for the remaining work. Builder retains ownership until evidence and independent review are available.
 - Integration pending. T002 remains blocked.
