@@ -1,0 +1,47 @@
+namespace bloom_frame
+
+priv fn write_rect(mut dst: [f64], offset: u64, r: Rect) {
+    dst[offset] = r.x
+    dst[offset+1] = r.y
+    dst[offset+2] = r.w
+    dst[offset+3] = r.h
+}
+
+// A scene has two integer fields and three doubles. Focus has one and two.
+@export("render_plan")
+pub fn render_plan(start: i64, end: i64, time: i64, camera: u64, reduced: u64,
+    events: [i64], geometry: [f64], times: [i64], points: [f64], mut dst: [f64]) -> u64 {
+    if dst.len() != 32 || events.len() % 2 != 0 || geometry.len() != events.len()/2*3 ||
+        points.len() != times.len()*2 { return 0 }
+    let cues: Vec<Cue> = []
+    let marks: Vec<Focus> = []
+    for i in 0..(events.len()/2) {
+        let k = events[i*2+1]
+        if k < 0 || k > 3 { return 0 }
+        let scene: Scene = if k == 0 { .Screen } else if k == 1 { .Bubble }
+            else if k == 2 { .Presenter } else { .Split }
+        let center = Point { x: geometry[i*3], y: geometry[i*3+1] }
+        cues.push(Cue { at_us: events[i*2], scene, center: .Some(center), diameter: geometry[i*3+2] })
+    }
+    for i in 0..times.len() {
+        marks.push(Focus { at_us: times[i], point: Point { x: points[i*2], y: points[i*2+1] } })
+    }
+    let clip = Clip { start_us: start, end_us: end, reduced: reduced != 0 }
+    if camera != 0 {
+        clip.camera_w = 1280
+        clip.camera_h = 720
+    }
+    let .Some(p) = plan(clip, time, cues, marks) else { return 0 }
+    write_rect(mut dst, 0, p.before.screen)
+    write_rect(mut dst, 4, p.before.camera)
+    write_rect(mut dst, 8, p.before.camera_uv)
+    write_rect(mut dst, 12, p.after.screen)
+    write_rect(mut dst, 16, p.after.camera)
+    write_rect(mut dst, 20, p.after.camera_uv)
+    write_rect(mut dst, 24, p.screen_uv)
+    dst[28] = p.after_weight
+    dst[29] = if p.before.circular { 1.0 } else { 0.0 }
+    dst[30] = if p.after.circular { 1.0 } else { 0.0 }
+    dst[31] = 0.0
+    1
+}
