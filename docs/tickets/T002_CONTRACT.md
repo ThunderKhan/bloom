@@ -8,7 +8,7 @@
 | Owner / reviewer | Unassigned / Unassigned |
 | Branch / worktree | ticket/T002 / ../bloom-T002 (planned) |
 | Parallel wave | B |
-| Prerequisites | Independent PASS and integration of [T000](T000_ABI.md), [T001](T001_MEDIA.md) |
+| Prerequisites | Independent PASS and integration of [T000](T000_ABI.md), [T001](T001_MEDIA.md), [T026](T026_STIMULUS.md) |
 | Requirement | [NFR-002](../REQUIREMENTS.md) |
 | Spec references | [contract](../contract.md#commands), [verification](../06_VERIFICATION.md) |
 

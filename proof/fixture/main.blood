@@ -1,0 +1,43 @@
+namespace bloom_fixture
+
+// One wall-clock tick of F1, including the deliberately visible pause interval.
+// Emit source material only. Bloom's eventual clock decides what survives.
+fn packet(tick: u64) -> Vec<u8> {
+    let out = Vec.with_capacity<u8>(5936)
+    let paused = tick >= 60 && tick < 150
+    let flash = tick == 180
+    for y in 0..36 {
+        for x in 0..64 {
+            let value: u8 = if y < 4 && x < 36 {
+                // Nine four-pixel cells encode the frame number, low bit first.
+                if (tick >> (x / 4)) & 1 == 1 { 255 } else { 0 }
+            } else if flash { 255 }
+            else if paused { 127 }
+            else if (x / 4 + y / 4) % 2 == 0 { 32 }
+            else { 224 }
+            out.push(value)
+        }
+    }
+    for _i in 0..144 {
+        out.push(if paused || flash { 255 } else { 0 })
+        out.push(if flash { 255 } else { 0 })
+        out.push(if paused { 0 } else { 255 })
+    }
+    // A 1 kHz square wave at the flash. The pause contains a distinct
+    // constant sentinel, making a leaked sample observable even without video.
+    for sample in 0..1600 {
+        let pcm: u16 = if paused { 1234 }
+        else if tick >= 180 && tick < 183 {
+            if ((tick - 180) * 1600 + sample) % 48 < 24 { 8192 } else { 57344 }
+        } else { 0 }
+        out.push_u16_le(pcm)
+    }
+    out
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    for tick in 0..270 {
+        let bytes = packet(tick)
+        std.sys.Stdio.write_out(bytes.view_of())?
+    }
+}
