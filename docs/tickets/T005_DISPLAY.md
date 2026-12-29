@@ -4,9 +4,9 @@
 | --- | --- |
 | ID | T005 |
 | Type / priority | Local engine slice / P0 |
-| Status | DRAFT |
-| Owner / reviewer | Unassigned / Unassigned |
-| Branch / worktree | ticket/T005 / ../bloom-T005 (planned) |
+| Status | IN_REVIEW |
+| Owner / reviewer | Display builder / independent Display reviewer |
+| Branch / worktree | ticket/T005 / ../bloom-T005 |
 | Parallel wave | C |
 | Prerequisites | Independent PASS and integration of [T002](T002_CONTRACT.md) |
 | Requirement | [FR-005](../REQUIREMENTS.md) |
@@ -37,8 +37,8 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — pending
-- Commands, inputs, expected and observed results — pending
+- Baseline 10c4e699. See the ticket PR for candidate and changed paths.
+- Run the [offline checks](../../shared/README.md) with the local tests. Exact outcomes reside in the PR.
 - Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — pending assignment
+- Risks, blockers and next action — [Host integration](../../windows/display/README.md) and real device evidence remain for T018
 - Integrated revision and evidence link — pending
