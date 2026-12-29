@@ -50,6 +50,11 @@ public:
             com_ptr<IMFSourceReader> fresh;
             check_hresult(MFCreateSourceReaderFromURL(path.c_str(),nullptr,fresh.put()));
             com_ptr<IMFMediaType> type;
+            check_hresult(fresh->GetNativeMediaType(stream,0,type.put()));
+            UINT32 nw{},nh{};
+            check_hresult(MFGetAttributeSize(type.get(),MF_MT_FRAME_SIZE,&nw,&nh));
+            require(nw==width && nh==height);
+            type=nullptr;
             check_hresult(MFCreateMediaType(type.put()));
             check_hresult(type->SetGUID(MF_MT_MAJOR_TYPE,MFMediaType_Video));
             check_hresult(type->SetGUID(MF_MT_SUBTYPE,MFVideoFormat_NV12));
@@ -72,7 +77,10 @@ public:
             GUID format{};
             check_hresult(actual->GetGUID(MF_MT_SUBTYPE,&format));
             check_hresult(MFGetAttributeSize(actual.get(),MF_MT_FRAME_SIZE,&w,&h));
-            require(format==MFVideoFormat_NV12 && width==w && height==h);
+            // Some H.264 transforms report macroblock-aligned 1088-line surfaces.
+            // Keep the verified 1080 visible rows and locate UV after the padded Y plane.
+            require(format==MFVideoFormat_NV12 && width==w &&
+                (height==h || (height==1080 && h==1088)));
             com_ptr<IMFMediaBuffer> buffer;
             check_hresult(sample->ConvertToContiguousBuffer(buffer.put()));
             pixels.resize(w*h*3/2);
@@ -85,6 +93,10 @@ public:
                 if (size==pixels.size()) memcpy(pixels.data(),bytes,size);
                 check_hresult(buffer->Unlock());
                 require(size==pixels.size());
+            }
+            if (h!=height) {
+                memmove(pixels.data()+w*height,pixels.data()+w*h,w*height/2);
+                pixels.resize(w*height*3/2);
             }
             ++next;
         }
