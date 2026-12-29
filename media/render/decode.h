@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <mutex>
+#include <source_location>
 #include <stdexcept>
 #include <cstdint>
 #include <cstdio>
@@ -16,7 +17,9 @@
 namespace bloom::render {
 using Time = int64_t;
 namespace fs = std::filesystem;
-inline void require(bool ok) { if (!ok) throw std::runtime_error("Render input unavailable"); }
+inline void require(bool ok, std::source_location where=std::source_location::current()) {
+    if (!ok) throw std::runtime_error(std::string(where.function_name())+" line "+std::to_string(where.line()));
+}
 inline Time tick(Time t, int rate) {
     return t/1000000*rate + (t%1000000*rate+999999)/1000000;
 }

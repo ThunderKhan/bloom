@@ -115,7 +115,12 @@ public:
             audio(f,at,at+std::min(step,rev.end-at));
             output=std::move(f);
             return Result::ready;
-        } catch (...) {
+        } catch (const winrt::hresult_error& error) {
+            fprintf(stderr,"Renderer HRESULT %08x at output %lld\n",unsigned(error.code().value),index);
+        } catch (const std::exception& error) {
+            fprintf(stderr,"Renderer failure %s at output %lld\n",error.what(),index);
+        } catch (...) {}
+        {
             failed=true;
             return Result::unavailable;
         }

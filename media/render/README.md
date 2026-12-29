@@ -1,0 +1,11 @@
+# Preview and export
+
+Use one serial Renderer per pinned revision on a COM MTA worker during the Media Foundation lifetime. Supply a verified, locked T008 folder and contiguous sealed intervals. The project reader owns validation, directory pinning and the lock. Never build a revision directly from an untrusted path. A new edit requires a new renderer and invalidates old scrub tokens.
+
+Pass resolved scenes in source order as alternating integer time in microseconds and kind (0 screen, 1 bubble, 2 presenter, 3 split). Supply center x, center y and diameter per scene. Use effective focus times and paired x,y positions. Both use normalized coordinates. The bridge consumes resolved edits after live coalescing. Motion follows the reduced flag. The bridge build copies the existing T013 and T014 sources into separate temporary packages without editing them.
+
+For output index n call pull(n, frame). Each ready frame includes a project-relative output timestamp, 1920×1080 RGBA8 pixels and interleaved full-scale stereo samples with the first output sample index. Follow the audio device clock (or the monotonic session clock without audio) to schedule presentation. Keep output indices global across group boundaries. Stop on end. On unavailable discard pending output, keep sealed media and offer to reopen. Accumulate clipping indicators. T016 must convert the composited full-range result to the encoder format. Neither path gets separate geometry or mixing rules.
+
+Scrubber.request invalidates the previous result. Publish completed frames with their request token and take the latest frame on the requesting UI thread. A superseded decode may finish on the worker. It cannot publish over a newer request. The decoder seeks backwards by reopening a single group and decoding forward at most 150 frames. Keep only the newest queued request.
+
+Run pwsh -NoProfile -File media/render/windows.ps1 in a disposable Windows checkout. The test uses D3D11 WARP, generated NV12 video and PCM16, two independently finalized groups, a 120-frame linear pass and out-of-order pulls. No physical device is opened. WARP validates output only. Measure GPU throughput, scrub latency, speaker scheduling and driver-specific stride behavior during desktop integration.
