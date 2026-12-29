@@ -4,9 +4,9 @@
 | --- | --- |
 | ID | T013 |
 | Type / priority | Local engine slice / P0 |
-| Status | DRAFT |
-| Owner / reviewer | Unassigned / Unassigned |
-| Branch / worktree | ticket/T013 / ../bloom-T013 (planned) |
+| Status | IN_REVIEW |
+| Owner / reviewer | Frame builder / independent Frame reviewer |
+| Branch / worktree | ticket/T013 / ../bloom-T013 |
 | Parallel wave | C |
 | Prerequisites | Independent PASS and integration of [T002](T002_CONTRACT.md) |
 | Requirement | [FR-013](../REQUIREMENTS.md) |
@@ -37,8 +37,8 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — pending
-- Commands, inputs, expected and observed results — pending
+- Baseline f8b1243b. See the ticket PR for candidate and changed paths.
+- Run the [offline checks](../../shared/README.md) with the local tests. Exact outcomes reside in the PR.
 - Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
 - Risks, blockers and next action — pending assignment
 - Integrated revision and evidence link — pending
