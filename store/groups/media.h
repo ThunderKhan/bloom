@@ -109,6 +109,18 @@ struct Video {
     }
 
     Tick finish(const fs::path& path) {
+        // WriteSample can return before a cold sink has accepted its first
+        // frame. Give pending work a bounded chance to reach the MP4 muxer.
+        // Encoders with lookahead may deliver only on Finalize, so always
+        // drain and validate the actual decoded count below.
+        const auto start = GetTickCount64();
+        MF_SINK_WRITER_STATISTICS stats{};
+        stats.cb = sizeof stats;
+        do {
+            check_hresult(sink->GetStatistics(stream, &stats));
+            if (stats.qwNumSamplesProcessed) break;
+            Sleep(2);
+        } while (GetTickCount64() - start < 250);
         check_hresult(sink->NotifyEndOfSegment(stream));
         check_hresult(sink->Finalize());
         sink = nullptr;
