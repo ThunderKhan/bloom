@@ -1,0 +1,255 @@
+namespace bloom_session
+
+priv struct Fake {
+    session: Session = Session {},
+    opened: Sources = Sources {},
+    checks: u64 = 0,
+    closes: u64 = 0,
+    seals: u64 = 0,
+    drains: u64 = 0
+}
+
+priv fn Fake.run(mut device: Fake, command: Command) -> Reply {
+    let token = device.session.token
+    let reply = device.session.send(token, command)
+    match reply {
+        .CheckAndOpen => {
+            device.checks += 1
+            device.opened = device.session.selected
+        }
+        .CloseAll => {
+            device.closes += 1
+            device.opened = Sources {}
+        }
+        .PauseAndSeal => {
+            device.seals += 1
+            device.opened = Sources {}
+        }
+        .Drain => {
+            device.drains += 1
+            device.opened = Sources {}
+        }
+        _ => {}
+    }
+    reply
+}
+
+priv fn selection() -> Sources {
+    Sources { display: 1, camera: 2, mic: 3, mix: 4, clicks: true }
+}
+
+priv fn arm(mut d: Fake) {
+    assert d.run(.Configure(selection(), .Bubble, true)) == .Accepted
+    assert d.run(.Start) == .Countdown
+    assert d.run(.Begin) == .CheckAndOpen
+}
+
+priv fn record(mut d: Fake) {
+    arm(mut d)
+    assert d.run(.Started(selection())) == .Accepted
+    assert d.session.active == selection()
+}
+
+test "F1 pause seals once, resume revalidates and duplicate stop shares one drain" {
+    let d = Fake {}
+    record(mut d)
+    let old = d.session.token
+    assert d.session.accepts(old)
+    assert d.session.accepts_click(old)
+    assert d.run(.Tick(2000000)) == .Accepted
+    assert d.run(.Pause) == .PauseAndSeal
+    assert !d.session.accepts(old)
+    assert !d.session.accepts_click(old)
+    assert d.run(.Pause) == .Refused(.InvalidState)
+    assert d.run(.Quiesced) == .Accepted
+    assert d.seals == 1 && d.session.sealed_us == 2000000
+    let paused = d.session.clone()
+    assert d.run(.Tick(5000000)) == .Refused(.InvalidState)
+    assert d.run(.Mark) == .Refused(.InvalidState)
+    assert d.session == paused
+    assert d.run(.Resume) == .CheckAndOpen
+    assert d.checks == 2 && d.session.active == Sources {}
+    assert d.run(.Started(selection())) == .Accepted
+    assert d.session.send(old, .Tick(5000000)) == .Refused(.Stale)
+    assert d.run(.Tick(3000000)) == .Accepted
+    assert d.run(.Mark) == .Anchor(3000000)
+    assert d.run(.SceneChange(.Camera)) == .Cue(3000000)
+    assert !d.session.accepts_click(d.session.token)
+    assert d.run(.Mark) == .Refused(.InvalidState)
+    assert d.run(.Tick(6000000)) == .Accepted
+    assert d.run(.Close) == .ConfirmStop
+    assert d.run(.Stop) == .Drain
+    assert d.run(.Stop) == .SharedStop
+    assert d.drains == 1 && d.opened == Sources {}
+    assert d.run(.Sealed(1000000)) == .Refused(.InvalidState)
+    assert d.run(.Sealed(6000000)) == .Accepted
+    assert d.session.state == .Review && d.session.sealed_us == 6000000
+    assert d.run(.Close) == .ReleaseLock
+    assert d.run(.Start) == .Refused(.InvalidState)
+}
+
+test "cancel and partial startup denial invalidate all consent" {
+    let d = Fake {}
+    let screen = Sources { display: 1 }
+    assert d.run(.Configure(screen, .Bubble, true)) == .Refused(.Unsupported)
+    assert d.run(.Configure(screen, .Screen, false)) == .Refused(.InvalidProject)
+    assert d.run(.Configure(Sources {}, .Screen, true)) == .Refused(.Permission)
+    assert d.run(.Configure(screen, .Screen, true)) == .Accepted
+    assert d.run(.Start) == .Countdown
+    assert d.run(.Cancel) == .CloseAll
+    arm(mut d)
+    let old = d.session.token
+    d.opened = screen
+    assert d.run(.Denied) == .CloseAll
+    assert d.closes == 2 && d.opened == Sources {}
+    assert d.session.state == .Idle && d.session.selected == Sources {}
+    assert d.session.send(old, .Started(selection())) == .Refused(.Stale)
+    assert d.run(.Configure(screen, .Screen, true)) == .Accepted
+    assert d.run(.Start) == .Countdown
+    assert d.run(.Begin) == .CheckAndOpen
+    assert d.run(.Started(screen)) == .Accepted
+    assert !d.session.active.clicks
+    assert d.run(.SceneChange(.Split)) == .Refused(.Unsupported)
+    assert d.run(.Stop) == .Drain
+    assert d.run(.Sealed(0)) == .Empty
+    assert d.session.state == .Idle
+}
+
+test "failed resume never substitutes devices and paused stop preserves the seal" {
+    let d = Fake {}
+    record(mut d)
+    assert d.run(.Tick(9000000000)) == .Accepted
+    assert d.run(.Pause) == .PauseAndSeal
+    assert d.run(.Quiesced) == .Accepted
+    assert d.run(.Resume) == .CheckAndOpen
+    assert d.run(.Started(Sources { display: 99 })) == .CloseAll
+    assert d.session.state == .Paused && d.opened == Sources {}
+    assert d.run(.Resume) == .CheckAndOpen
+    assert d.run(.Denied) == .CloseAll
+    assert d.run(.Stop) == .Drain
+    assert d.run(.Sealed(9000000000)) == .Accepted
+    assert d.seals == 1 && d.drains == 1
+}
+
+test "lock, geometry change and loss close devices and reject late work" {
+    for event in [Command.Lock, Command.GeometryChanged, Command.Lost(.DiskLow)] {
+        let d = Fake {}
+        record(mut d)
+        assert d.run(.Tick(10)) == .Accepted
+        assert d.run(event) == .Drain
+        let before = d.session.clone()
+        assert d.run(.Resume) == .Refused(.InvalidState)
+        assert d.run(.Tick(11)) == .Refused(.InvalidState)
+        assert d.run(.Started(selection())) == .Refused(.InvalidState)
+        assert d.session == before && d.opened == Sources {}
+        assert d.run(.Sealed(8)) == .Accepted
+        assert d.session.fault != .Clear && d.session.sealed_us == 8
+    }
+}
+
+test "validated recovery, revision, save, export cancellation and lock release" {
+    let d = Fake {}
+    assert d.run(.Open(0, 1)) == .Refused(.InvalidProject)
+    assert d.run(.Recover(8, 3, false)) == .SalvageSummary
+    assert d.session == Session {}
+    assert d.run(.Recover(8, 3, true)) == .Accepted
+    assert d.run(.Edit(2)) == .Refused(.Stale)
+    assert d.run(.Edit(3)) == .Accepted
+    assert d.run(.Undo) == .Accepted
+    assert d.run(.Redo) == .Accepted
+    assert d.run(.Close) == .ConfirmDiscard
+    assert d.run(.Export(3)) == .Refused(.InvalidState)
+    assert d.run(.Save) == .Accepted
+    assert d.run(.Export(3)) == .Refused(.Stale)
+    assert d.run(.Export(4)) == .Render
+    let old = d.session.token
+    assert d.run(.Progress(50)) == .Accepted
+    assert d.run(.Edit(4)) == .Refused(.InvalidState)
+    assert d.run(.CancelExport) == .CancelRender
+    assert d.run(.Export(4)) == .Render
+    assert d.session.send(old, .Exported) == .Refused(.Stale)
+    assert d.run(.Exported) == .Accepted
+    assert d.run(.Close) == .ReleaseLock
+    assert d.run(.Open(8, 4)) == .Accepted
+    assert d.run(.Edit(4)) == .Accepted
+    assert d.run(.Discard) == .ReleaseLock
+    assert d.run(.Close) == .ReleaseLock
+}
+
+test "stop wins during pending pause or resume" {
+    for resume in [false, true] {
+        let d = Fake {}
+        record(mut d)
+        assert d.run(.Tick(300)) == .Accepted
+        assert d.run(.Pause) == .PauseAndSeal
+        if resume {
+            assert d.run(.Quiesced) == .Accepted
+            assert d.run(.Resume) == .CheckAndOpen
+        }
+        assert d.run(.Stop) == .Drain
+        assert d.run(.Quiesced) == .Refused(.InvalidState)
+        assert d.run(.Started(selection())) == .Refused(.InvalidState)
+        assert d.run(.Stop) == .SharedStop
+        assert d.run(.Sealed(300)) == .Accepted
+        assert d.drains == 1 && d.seals == 1 && d.opened == Sources {}
+    }
+}
+
+test "new selection invalidates queued starts and stale commands make no writes" {
+    let d = Fake {}
+    let screen = Sources { display: 1 }
+    assert d.run(.Configure(screen, .Screen, true)) == .Accepted
+    let first = d.session.token
+    assert d.run(.Configure(selection(), .Camera, true)) == .Accepted
+    let selected = d.session.clone()
+    assert d.session.send(first, .Start) == .Refused(.Stale)
+    assert d.session == selected && d.opened == Sources {}
+    assert d.run(.Start) == .Countdown
+    assert d.run(.Lock) == .CloseAll
+    assert d.session.state == .Idle && d.session.selected == Sources {}
+    assert d.run(.Open(12, 18446744073709551615)) == .Accepted
+    assert d.run(.Edit(18446744073709551615)) == .Accepted
+    let before = d.session.clone()
+    assert d.run(.Save) == .Refused(.InvalidProject)
+    assert d.session == before
+}
+
+test "writer loss while stopping preserves the first fault and only verified media" {
+    for duration in [0i64, 2000000] {
+        let d = Fake {}
+        record(mut d)
+        let token = d.session.token
+        assert d.run(.Tick(6000000)) == .Accepted
+        assert d.run(.Stop) == .Drain
+        assert !d.session.accepts(token) && !d.session.accepts_click(token)
+        assert d.session.active == selection()
+        assert d.run(.Lost(.DiskLow)) == .Accepted
+        assert d.run(.Lost(.Encode)) == .Accepted
+        assert d.run(.Lost(.Clear)) == .Refused(.InvalidState)
+        assert d.run(.Stop) == .SharedStop
+        assert d.run(.Sealed(6000001)) == .Refused(.InvalidState)
+        assert d.session.state == .Finalizing && d.session.active == selection()
+        assert d.session.fault == .DiskLow && d.drains == 1
+        if duration == 0 {
+            assert d.run(.Sealed(duration)) == .Empty
+            assert d.session.state == .Idle
+        } else {
+            assert d.run(.Sealed(duration)) == .Accepted
+            assert d.session.state == .Review
+        }
+        assert d.session.fault == .DiskLow
+        assert d.session.sealed_us == duration && d.session.elapsed_us == duration
+        assert d.session.active == Sources {} && d.opened == Sources {}
+        assert d.drains == 1
+    }
+}
+
+test "an unexplained short seal never reports a clean take" {
+    let d = Fake {}
+    record(mut d)
+    assert d.run(.Tick(12)) == .Accepted
+    assert d.run(.Stop) == .Drain
+    assert d.run(.Sealed(10)) == .Accepted
+    assert d.session.fault == .Encode && d.session.sealed_us == 10
+    assert d.session.active == Sources {}
+}
