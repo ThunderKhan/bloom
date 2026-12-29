@@ -12,6 +12,7 @@ template<class F> void reject(F fn, Fault why) {
 
 void group(Take& take, Tick end, Take::End why) {
     auto start = take.sealedUs();
+    std::cout << "Group " << start << " to " << end << std::endl;
     take.begin();
     if (!start) take.event({0,0,Kind::Bubble});
     if (start == 5000000) {
@@ -120,6 +121,7 @@ void run() {
         t.complete();
     }
     for (size_t n = 0; n < phases.size(); ++n) {
+        std::cout << "Inject " << n << " " << phases[n] << std::endl;
         auto path = root / ("fail" + std::to_string(n) + ".bloom");
         size_t at = 0;
         {

@@ -61,9 +61,11 @@ struct Video {
         check_hresult(MFCreateFile(MF_ACCESSMODE_READWRITE, MF_OPENMODE_FAIL_IF_EXIST,
                                     MF_FILEFLAGS_NONE, file.c_str(), output.put()));
         com_ptr<IMFAttributes> options;
-        check_hresult(MFCreateAttributes(options.put(), 2));
+        check_hresult(MFCreateAttributes(options.put(), 3));
         check_hresult(options->SetGUID(MF_TRANSCODE_CONTAINERTYPE, MFTranscodeContainerType_MPEG4));
         check_hresult(options->SetUINT32(MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, TRUE));
+        // Even the shortest pause group can consist of a single frame.
+        check_hresult(options->SetUINT32(MF_LOW_LATENCY, TRUE));
         check_hresult(MFCreateSinkWriterFromURL(nullptr, output.get(), options.get(), sink.put()));
         auto media = [&](GUID subtype) {
             com_ptr<IMFMediaType> mt;
@@ -107,6 +109,7 @@ struct Video {
     }
 
     Tick finish(const fs::path& path) {
+        check_hresult(sink->NotifyEndOfSegment(stream));
         check_hresult(sink->Finalize());
         sink = nullptr;
         auto bytes = File(path, OPEN_EXISTING).flush();
