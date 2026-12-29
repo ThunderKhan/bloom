@@ -1,6 +1,6 @@
 # Verification contract
 
-Targets below are proposals. No pass or timing is implied. Log hardware model, core count, RAM, display scaling, GPU/driver, storage, OS build, encoder path, commit, toolchain and input revision. Nominal baseline is a Windows 11 x64 four-core machine with 16 GB RAM, SSD, D3D11 and working H.264 hardware encoding. T001 must name an actual reproducible reference machine. Test unsupported transforms separately.
+Targets below are proposals. No pass or timing is implied. Log hardware model, core count, RAM, display scaling, GPU/driver, storage, OS build, encoder path, commit, toolchain and input revision. Nominal baseline is a Windows 11 x64 four-core machine with 16 GB RAM, SSD, D3D11 and working H.264 hardware encoding. T018 must name an actual reproducible reference machine. Test unsupported transforms separately.
 
 ## Test pyramid
 

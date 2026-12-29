@@ -24,6 +24,8 @@ Wire start and live surfaces to native inputs, time mapper, session, focus and g
 
 ## Acceptance criteria
 
+- [ ] Complete the owner-deferred [attended Windows 11 trial](../../proof/media/README.md#attended-device-probe-only) on a named consented hardware baseline. Preserve a sanitized receipt with physical timing, verify clock calibration and all six peak offsets ≤80 ms. Reject missing or invalid pulses, failed recovery or loss. Require independent review before closing T018.
+
 - [ ] A physical six-minute take includes every scene, one pause and confirmed independent sources.
 - [ ] Device loss, lock or sustained overload stops all capture and preserves sealed duration.
 

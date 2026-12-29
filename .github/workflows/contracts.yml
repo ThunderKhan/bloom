@@ -1,0 +1,52 @@
+name: Contracts and core
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    timeout-minutes: 10
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python shared/check.py
+      - name: Acquire and verify Blood 0.0.26
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location $env:RUNNER_TEMP
+          Invoke-WebRequest https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-windows-x86_64.zip -OutFile blood.zip
+          if ((Get-FileHash blood.zip).Hash -ne '99ce754484151e748bb0a02d67c5e2889c25ba56f1b1a805a28bc4d96d3f3cbb') { throw 'Unexpected compiler digest' }
+          Expand-Archive blood.zip -DestinationPath tools
+          $tool = @(Get-ChildItem tools -Recurse -File -Filter blood.exe)
+          if ($tool.Count -ne 1) { throw 'Expected one compiler' }
+          $tool[0].DirectoryName >> $env:GITHUB_PATH
+      - name: Compile and inspect raw stimulus
+        working-directory: proof/fixture
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:BLOOD_CC = "$env:ProgramFiles\LLVM\bin\clang.exe"
+          blood --version
+          blood check
+          blood lint
+          blood build --offline -o "$env:RUNNER_TEMP\fixture.exe"
+          python verify.py "$env:RUNNER_TEMP\fixture.exe"
+      - name: Check isolated Blood modules
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:BLOOD_CC = "$env:ProgramFiles\LLVM\bin\clang.exe"
+          if (Test-Path core) {
+            foreach ($pkg in Get-ChildItem core -Filter package.blood -File -Recurse) {
+              Push-Location $pkg.DirectoryName
+              try {
+                blood check
+                blood lint
+                blood test --engine vm
+                blood test --engine native
+              } finally { Pop-Location }
+            }
+          }

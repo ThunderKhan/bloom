@@ -1,6 +1,6 @@
 # Contract v1
 
-Proposed shared seam for T002. Freeze examples and error semantics before parallel work. All messages are local values. Session IDs are fresh per take. Revisions increase monotonically. No HTTP layer.
+Shared v1 seam. See the [executable examples](../shared/README.md) and keep changes coordinated. All messages are local values. Session IDs are fresh per take. Revisions increase monotonically. No HTTP layer.
 
 ## Commands
 

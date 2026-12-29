@@ -1,0 +1,237 @@
+{
+  "version": 1,
+  "abi": {
+    "token": "u64",
+    "invalid": 0,
+    "view": "ptr+size_t",
+    "ownership": "host",
+    "lifetime": "call",
+    "mutable": "exclusive"
+  },
+  "clock": {
+    "unit": "us",
+    "videoHz": 30,
+    "audioHz": 48000,
+    "interval": "half-open"
+  },
+  "project": {
+    "version": 1,
+    "projectId": "fixture",
+    "createdUtc": "2026-12-29T00:00:00Z",
+    "canvas": [
+      1920,
+      1080
+    ],
+    "sources": {
+      "screen": true,
+      "camera": true,
+      "mic": true,
+      "mix": false
+    },
+    "clickOptIn": false,
+    "tracks": [
+      {
+        "id": 1,
+        "kind": "screen",
+        "codec": "H264",
+        "dimensions": [
+          1920,
+          1080
+        ]
+      },
+      {
+        "id": 2,
+        "kind": "camera",
+        "codec": "H264",
+        "dimensions": [
+          1280,
+          720
+        ]
+      },
+      {
+        "id": 3,
+        "kind": "mic",
+        "codec": "PCM16",
+        "rate": 48000,
+        "channels": 1
+      }
+    ]
+  },
+  "snapshot": {
+    "id": 42,
+    "generation": 3,
+    "state": "Recording",
+    "pending": null,
+    "active": [
+      "screen",
+      "camera",
+      "mic"
+    ],
+    "scene": "bubble",
+    "elapsedUs": 3000000,
+    "sealedUs": 2000000,
+    "dropped": 0,
+    "revision": 1,
+    "dirty": false,
+    "progress": 0,
+    "fault": null
+  },
+  "faults": [
+    "InvalidState",
+    "Permission",
+    "Unsupported",
+    "DeviceLost",
+    "DiskLow",
+    "Busy",
+    "InvalidProject",
+    "Stale",
+    "Overload",
+    "Encode"
+  ],
+  "intents": [
+    [
+      "Idle",
+      "Configure",
+      "Idle"
+    ],
+    [
+      "Idle",
+      "Start",
+      "Arming"
+    ],
+    [
+      "Arming",
+      "Denied",
+      "Idle"
+    ],
+    [
+      "Arming",
+      "Started",
+      "Recording"
+    ],
+    [
+      "Recording",
+      "Scene",
+      "Recording"
+    ],
+    [
+      "Recording",
+      "Mark",
+      "Recording"
+    ],
+    [
+      "Recording",
+      "Pause",
+      "Paused"
+    ],
+    [
+      "Paused",
+      "Resume",
+      "Recording"
+    ],
+    [
+      "Recording",
+      "Stop",
+      "Finalizing"
+    ],
+    [
+      "Paused",
+      "Stop",
+      "Finalizing"
+    ],
+    [
+      "Finalizing",
+      "Stop",
+      "Finalizing"
+    ],
+    [
+      "Finalizing",
+      "Sealed",
+      "Review"
+    ],
+    [
+      "Review",
+      "Edit",
+      "Review"
+    ],
+    [
+      "Review",
+      "Save",
+      "Review"
+    ],
+    [
+      "Review",
+      "Export",
+      "Exporting"
+    ],
+    [
+      "Exporting",
+      "CancelExport",
+      "Review"
+    ],
+    [
+      "Review",
+      "Close",
+      "Idle"
+    ]
+  ],
+  "event": {
+    "id": 42,
+    "generation": 3,
+    "tUs": 3000000,
+    "order": 0,
+    "kind": "focus",
+    "payload": [
+      0.5,
+      0.5
+    ]
+  },
+  "F1": {
+    "start": 10000000,
+    "pause": 12000000,
+    "resume": 15000000,
+    "mark": 16000000,
+    "stop": 19000000,
+    "groups": [
+      [
+        0,
+        2000000
+      ],
+      [
+        2000000,
+        6000000
+      ]
+    ],
+    "markUs": 3000000,
+    "frames": 180,
+    "samples": 288000
+  },
+  "F2": {
+    "trim": [
+      1000000,
+      5000000
+    ],
+    "splitUs": 2000000,
+    "frames": 120,
+    "plans": [
+      {
+        "outUs": 1100000,
+        "sourceUs": 2100000,
+        "splitWeight": 0.5,
+        "scale": 1
+      },
+      {
+        "outUs": 2200000,
+        "sourceUs": 3200000,
+        "splitWeight": 1,
+        "scale": 1.5
+      },
+      {
+        "outUs": 3400000,
+        "sourceUs": 4400000,
+        "splitWeight": 1,
+        "scale": 1
+      }
+    ]
+  }
+}

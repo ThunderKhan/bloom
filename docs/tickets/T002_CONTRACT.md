@@ -4,9 +4,9 @@
 | --- | --- |
 | ID | T002 |
 | Type / priority | Foundation / P0 |
-| Status | DRAFT |
-| Owner / reviewer | Unassigned / Unassigned |
-| Branch / worktree | ticket/T002 / ../bloom-T002 (planned) |
+| Status | IN_REVIEW |
+| Owner / reviewer | Contract builder / Independent reviewer |
+| Branch / worktree | ticket/T002 / ../bloom-T002 |
 | Parallel wave | B |
 | Prerequisites | Independent PASS and integration of [T000](T000_ABI.md), [T001](T001_MEDIA.md), [T026](T026_STIMULUS.md) |
 | Requirement | [NFR-002](../REQUIREMENTS.md) |
@@ -37,7 +37,7 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — pending
+- Baseline b8a72b3. See [shared checks](../../shared/README.md) and ticket PR for immutable head, logs and integration.
 - Commands, inputs, expected and observed results — pending
 - Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
 - Risks, blockers and next action — pending assignment
