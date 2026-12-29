@@ -8,7 +8,7 @@ Keep the content largest. The recorder shows one display summary, optional sourc
 
 | Surface | Primary action | Context and recovery |
 | --- | --- | --- |
-| Start | Pick display, confirm Record | Choose the initial available layout. Show source number, resolution, camera preview on explicit enable, meters, destination, approximate capacity, optional click use and countdown. Denied input stays visibly unavailable. User can explicitly disable it. Open project is secondary. |
+| Start | Use the system picker, confirm the numbered display, confirm Record | Choose the initial available layout. Explain that the entire confirmed monitor is recorded. Never preselect it. Cancel on dismissal and ask for a fresh selection if the picker and confirmation disagree. Show source number, resolution, camera preview on explicit enable, meters, destination, approximate capacity, optional click use and countdown. Denied input stays visibly unavailable. User can explicitly disable it. Open project is secondary. |
 | Countdown | Cancel | Show target and active inputs, allow Escape, never persist test preview. Stop preview on cancel. |
 | Live strip | Pause or Stop | Media elapsed, active source badges, layout, manual focus mark and distinct Paused text. Keep Stop reachable via tray and tested shortcut. Pending actions show progress. |
 | Review | Play, correct, export | Left source summary, center canvas, right properties for selection. Bottom time ruler with trim handles, scene markers, zoom spans and audio lanes. At narrow widths collapse properties into a labeled drawer. |

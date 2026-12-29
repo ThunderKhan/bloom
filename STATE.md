@@ -2,7 +2,7 @@
 
 [Foundation PR](https://github.com/ThunderKhan/bloom/pull/1) merged at 1dcc2346e06e1c9516efc79044800c31631e8738. Shared contract and isolated core work. No application or installer. [T000](https://github.com/ThunderKhan/bloom/pull/2) covers only the Windows x64 ABI. Windows 11 desktop certification remains outstanding. [T001](https://github.com/ThunderKhan/bloom/pull/3) passed the synthetic gate. The owner deferred physical verification to T018. No real-device pass has been recorded. See the [index](docs/01_INDEX.md).
 
-Wave C has four tested, isolated modules. Next recording work includes display selection (T005), audio (T007) and storage (T008). Preserve the T018 device gate. No real frame has passed from a capture adapter into the editor. Core test inputs and expected results are in the [verification guide](shared/README.md).
+Wave C has six tested, isolated modules. Next recording work includes storage (T008). Preserve the T018 device gate. T005 requires a separate explicit numbered monitor confirmation after the system picker. No real frame has passed from a capture adapter into the editor. Core test inputs and expected results are in the [verification guide](shared/README.md).
 
 Trace source d1f303376587315f7f5e95c31d3fb66ea7a13cae. Expected .agents Git tree 3d3ef0ac35cb4d0e0804765c8869a7c1f007155d with 1,366 tracked files. Verify with git rev-parse HEAD:.agents and git ls-files .agents. Keep upstream internal references unchanged.
 
@@ -16,9 +16,9 @@ Only the integration coordinator edits this ledger. Assignment, evidence, blocke
 | [T002](docs/tickets/T002_CONTRACT.md) | DONE | Contract builder | Contract reviewer | ticket/T002 | [Windows checks](https://github.com/ThunderKhan/bloom/actions/runs/52491882444) | [PR #6](https://github.com/ThunderKhan/bloom/pull/6) 1c3603e |
 | [T003](docs/tickets/T003_CLOCK.md) | DONE | Clock builder | Clock reviewer | ticket/T003 | [Windows checks](https://github.com/ThunderKhan/bloom/actions/runs/52492405973) | [PR #7](https://github.com/ThunderKhan/bloom/pull/7) f8b1243 |
 | [T004](docs/tickets/T004_SESSION.md) | DONE | Session builder | Session reviewer | ticket/T004 | [Windows checks](https://github.com/ThunderKhan/bloom/actions/runs/52493042174) | [PR #8](https://github.com/ThunderKhan/bloom/pull/8) 40e826c |
-| [T005](docs/tickets/T005_DISPLAY.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T005](docs/tickets/T005_DISPLAY.md) | DONE | Display builder | Display reviewer | ticket/T005 | [Synthetic display checks](https://github.com/ThunderKhan/bloom/actions/runs/52495280110), devices deferred to T018 | [PR #13](https://github.com/ThunderKhan/bloom/pull/13) ba9200e |
 | [T006](docs/tickets/T006_CAMERA.md) | DONE | Camera builder | Camera reviewer | ticket/T006 | [Synthetic camera checks](https://github.com/ThunderKhan/bloom/actions/runs/52494467544), hardware deferred to T018 | [PR #11](https://github.com/ThunderKhan/bloom/pull/11) 33d3b69 |
-| [T007](docs/tickets/T007_AUDIO.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T007](docs/tickets/T007_AUDIO.md) | DONE | Audio builder | Audio reviewer | ticket/T007 | [Synthetic audio checks](https://github.com/ThunderKhan/bloom/actions/runs/52544785325), devices deferred to T018 | [PR #14](https://github.com/ThunderKhan/bloom/pull/14) c5b4aba |
 | [T008](docs/tickets/T008_GROUPS.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
 | [T009](docs/tickets/T009_EDITS.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
 | [T010](docs/tickets/T010_START.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
