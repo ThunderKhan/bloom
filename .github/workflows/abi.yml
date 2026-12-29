@@ -1,0 +1,21 @@
+name: Blood host proof
+on:
+  pull_request:
+    paths:
+      - 'proof/abi/**'
+      - '.github/workflows/abi.yml'
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [first, second]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: pwsh -NoProfile -File proof/abi/windows.ps1

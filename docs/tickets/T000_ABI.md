@@ -4,9 +4,9 @@
 | --- | --- |
 | ID | T000 |
 | Type / priority | Feasibility / P0 |
-| Status | DRAFT |
-| Owner / reviewer | Unassigned / Unassigned |
-| Branch / worktree | ticket/T000 / ../bloom-T000 (planned) |
+| Status | IN_REVIEW |
+| Owner / reviewer | ABI builder / independent ABI reviewer |
+| Branch / worktree | ticket/T000 / ../bloom-T000 |
 | Parallel wave | A |
 | Prerequisites | Approval and assignment only |
 | Requirement | [NFR-000](../REQUIREMENTS.md) |
@@ -37,8 +37,8 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — pending
-- Commands, inputs, expected and observed results — pending
+- Baseline 1dcc234. See ticket PR for candidate SHA, proof/abi and isolated Windows check.
+- Linux check and lint passed. 100 cycles, 400 rejections, descriptors 6 to 6. Windows results pending.
 - Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — pending assignment
+- Risks, blockers and next action — Require two Windows runs and fresh review before integration.
 - Integrated revision and evidence link — pending
