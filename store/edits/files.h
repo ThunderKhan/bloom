@@ -49,7 +49,7 @@ class Files {
     // Publish by handle so another process cannot exchange the validated
     // temporary file between readback and rename. A crash may leave an orphan.
     void stage(const Path& target, const string& bytes, bool replace, auto verify) {
-        auto temp = root / (L".edit-" + std::to_wstring(GetCurrentProcessId()) + L"-"
+        auto temp = root / (target.filename().native() + L"-" + std::to_wstring(GetCurrentProcessId()) + L"-"
             + std::to_wstring(GetTickCount64()) + L".tmp");
         Handle file(CreateFileW(temp.c_str(), GENERIC_READ | GENERIC_WRITE | DELETE, 0,
             nullptr, CREATE_NEW, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
@@ -94,17 +94,29 @@ public:
     auto read() const { return load(root / L"edit.json"); }
     auto backup() const { return load(root / L"edit.json.bak"); }
     void publish(const std::optional<string>& old, const string& bytes, auto verify) {
-        // Copy the validated original first. Never remove it to make room.
-        if (old) {
-            (void)backup();
-            stage(root / L"edit.json.bak", *old, true, [&](const string& copy) {
-                require(copy == *old);
+        // Stage and validate the new edit before rotating the backup. A failed
+        // primary rename must not consume the previous undo point on disk.
+        std::optional<string> prior;
+        bool rotated = false;
+        auto writeBackup = [&](const string& data) {
+            stage(root / L"edit.json.bak", data, true, [&](const string& copy) {
+                require(copy == data);
             });
+        };
+        try {
+            stage(root / L"edit.json", bytes, old.has_value(), [&](const string& copy) {
+                verify(copy);
+                require(read() == old, Fault::Stale);
+                if (old) {
+                    prior = backup();
+                    writeBackup(*old);
+                    rotated = true;
+                }
+            });
+        } catch (...) {
+            if (rotated && prior) writeBackup(*prior);
+            throw;
         }
-        stage(root / L"edit.json", bytes, old.has_value(), [&](const string& copy) {
-            verify(copy);
-            require(read() == old, Fault::Stale);
-        });
     }
 };
 }

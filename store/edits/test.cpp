@@ -100,6 +100,17 @@ static void exercise(Path dir) {
     Editor reopened(p, files.read(), events);
     assert(calls == 1 && reopened.base() == 3 && reopened.current()->focus.empty());
     assert(reopened.current()->scenes[1].kind == "screen" && reopened.current()->gains[0].muted);
+    const auto third = files.read();
+    reopened.change(3, *clip);
+    {
+        Handle block(CreateFileW((dir / L"edit.json").c_str(), GENERIC_READ, FILE_SHARE_READ,
+            nullptr, OPEN_EXISTING, 0, nullptr));
+        assert(block.h != INVALID_HANDLE_VALUE);
+        refuses(Fault::Busy, [&]{ reopened.save(files); });
+        assert(files.read() == third && files.backup() == saved && reopened.isDirty());
+    }
+    reopened.save(files);
+    assert(files.backup() == third && reopened.base() == 4);
     assert(!blood_last_trap_code());
 }
 
