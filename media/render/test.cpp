@@ -48,7 +48,10 @@ void check(const fs::path& root) {
         require(renderer.pull(n,frame)==Result::ready);
         assert(frame.timeUs==n*1000000LL/30 && frame.firstSample==n*1600);
         assert(frame.stereo.size()==3200 && !frame.clipped);
-        assert(frame.stereo[0]==.5 && frame.stereo[1]==.5 && frame.stereo[48]==-.5);
+        for (int j=0;j<1600;++j) {
+            double expected=(n*1600+j)%48<24 ? .5 : -.5;
+            assert(frame.stereo[j*2]==expected && frame.stereo[j*2+1]==expected);
+        }
         if (std::find(landmarks.begin(),landmarks.end(),n)==landmarks.end()) continue;
         reference.push_back(frame.rgba);
         if (n==0) {
@@ -66,7 +69,11 @@ void check(const fs::path& root) {
     assert(renderer.pull(120,frame)==Result::end && frame.rgba.empty());
     for (int k:{8,1,5,0,7,3,6,2,4}) {
         require(renderer.pull(landmarks[k],frame)==Result::ready);
-        assert(reference[k]==frame.rgba && frame.stereo[0]==.5);
+        assert(reference[k]==frame.rgba);
+        for (int j=0;j<1600;++j) {
+            double expected=(landmarks[k]*1600+j)%48<24 ? .5 : -.5;
+            assert(frame.stereo[j*2]==expected && frame.stereo[j*2+1]==expected);
+        }
     }
     assert(scrub.publish(newest,std::move(frame))==Result::ready);
     assert(scrub.publish(old,{})==Result::stale);
