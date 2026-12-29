@@ -1,0 +1,165 @@
+namespace bloom_frame
+
+// Dimensions are physical pixels. Sources use normalized UVs. Zero-size
+// destination means that the renderer must not sample that layer.
+@derive(Copy, Eq)
+pub enum Scene { Screen, Bubble, Presenter, Split }
+
+@derive(Copy)
+pub struct Rect {
+    x: f64 = 0.0
+    y: f64 = 0.0
+    w: f64 = 0.0
+    h: f64 = 0.0
+}
+
+@derive(Copy)
+pub struct Point { x: f64, y: f64 }
+
+@derive(Copy)
+pub struct Cue {
+    at_us: i64
+    scene: Scene
+    center: Option<Point> = .None
+    diameter: f64 = 0.22
+    live: bool = false
+}
+
+@derive(Copy)
+pub struct Focus { at_us: i64, point: Point }
+
+@derive(Copy)
+pub struct Clip {
+    start_us: i64
+    end_us: i64
+    screen_w: i64 = 1920
+    screen_h: i64 = 1080
+    camera_w: i64 = 0
+    camera_h: i64 = 0
+    reduced: bool = false
+}
+
+@derive(Copy)
+pub struct Layout {
+    screen: Rect
+    camera: Rect
+    camera_uv: Rect
+    circular: bool
+}
+
+@derive(Copy)
+pub struct Plan {
+    source_us: i64
+    before: Layout
+    after: Layout
+    after_weight: f64
+    screen_uv: Rect
+}
+
+priv fn clamp(v: f64, lo: f64, hi: f64) -> f64 {
+    if v < lo { lo } else if v > hi { hi } else { v }
+}
+
+priv fn valid(p: Point) -> bool {
+    p.x >= 0.0 && p.x <= 1.0 && p.y >= 0.0 && p.y <= 1.0
+}
+
+priv fn fit(w: i64, h: i64, left: f64, width: f64) -> Rect {
+    let ratio = w.to_f64() / h.to_f64()
+    if width / 1080.0 > ratio {
+        let dw = 1080.0 * ratio
+        Rect { x: left + (width - dw) / 2.0, w: dw, h: 1080.0 }
+    } else {
+        let dh = width / ratio
+        Rect { x: left, y: (1080.0 - dh) / 2.0, w: width, h: dh }
+    }
+}
+
+priv fn layout(clip: Clip, cue: Cue) -> Layout {
+    let half = cue.scene == .Split
+    let width: f64 = if half { 960.0 } else { 1920.0 }
+    let screen = if cue.scene == .Presenter { Rect {} }
+        else { fit(clip.screen_w, clip.screen_h, 0.0, width) }
+    let camera = Rect {}
+    let uv = Rect { w: 1.0, h: 1.0 }
+    if cue.scene == .Bubble {
+        let d = clamp(cue.diameter, 0.12, 0.40) * 1080.0
+        let x = 1920.0 - d - 43.2
+        let y = 1080.0 - d - 43.2
+        if cue.center is .Some(p) {
+            x = clamp(p.x * 1920.0 - d / 2.0, 0.0, 1920.0 - d)
+            y = clamp(p.y * 1080.0 - d / 2.0, 0.0, 1080.0 - d)
+        }
+        camera = Rect { x, y, w: d, h: d }
+        let span = clip.camera_h.to_f64() / clip.camera_w.to_f64()
+        uv = Rect { x: (1.0 - span) / 2.0, w: span, h: 1.0 }
+    } else if cue.scene != .Screen {
+        camera = fit(clip.camera_w, clip.camera_h, 1920.0 - width, width)
+    }
+    Layout { screen, camera, camera_uv: uv, circular: cue.scene == .Bubble }
+}
+
+priv fn crop(mark: Focus, elapsed: i64) -> Rect {
+    let ramp: i64 = if elapsed < 200000 { elapsed }
+        else if elapsed <= 1200000 { 200000 }
+        else { 1400000 - elapsed }
+    let u = ramp.to_f64() / 200000.0
+    let side = 1.0 / (1.0 + 0.5 * u * u * (3.0 - 2.0 * u))
+    let x = clamp(mark.point.x - side / 2.0, 0.0, 1.0 - side)
+    let y = clamp(mark.point.y - side / 2.0, 0.0, 1.0 - side)
+    Rect { x, y, w: side, h: side }
+}
+
+// Cue arrays are in source order. A simultaneous replacement wins. Within a
+// live burst, use the last switch only, even when seeking into its middle.
+pub fn plan(clip: Clip, out_us: i64, cues: [Cue], marks: [Focus]) -> Option<Plan> {
+    if clip.start_us < 0 || clip.end_us <= clip.start_us || out_us < 0 { return .None }
+    if out_us >= clip.end_us - clip.start_us { return .None }
+    if clip.screen_h <= 0 || clip.screen_w < clip.screen_h || clip.screen_w > 1920 || clip.screen_h > 1080 { return .None }
+    if cues.len() == 0 || cues[0].at_us != 0 { return .None }
+    let time = clip.start_us + out_us
+    let current = cues[0]
+    let previous = current
+    let last: i64 = -1
+    for i in 0..cues.len() {
+        let c = cues[i]
+        if c.at_us < last { return .None }
+        last = c.at_us
+        if c.at_us >= clip.end_us { continue }
+        if i + 1 < cues.len() && cues[i+1].at_us < clip.end_us {
+            let next = cues[i+1]
+            if next.at_us < c.at_us { return .None }
+            if next.at_us == c.at_us { continue }
+            if c.at_us != 0 && next.at_us - c.at_us < 200000 {
+                if c.live && next.live { continue }
+                return .None
+            }
+        }
+        if c.scene != .Screen && (clip.camera_h <= 0 || clip.camera_w < clip.camera_h ||
+            clip.camera_w > 1280 || clip.camera_h > 720) { return .None }
+        if c.center is .Some(p) { if !valid(p) { return .None } }
+        if !(c.diameter >= 0.0 && c.diameter <= 1.0) { return .None }
+        if c.at_us <= time {
+            previous = current
+            current = c
+        }
+    }
+    let age = time - current.at_us
+    let weight: f64 = if clip.reduced || current.at_us == 0 || age >= 200000 {
+        1.0
+    } else { age.to_f64() / 200000.0 }
+    let uv = Rect { w: 1.0, h: 1.0 }
+    let prior_mark: i64 = -1
+    for m in marks {
+        if m.at_us < 0 || (prior_mark >= 0 && m.at_us - prior_mark < 1400000) { return .None }
+        prior_mark = m.at_us
+        if m.at_us >= clip.end_us { continue }
+        if !valid(m.point) { return .None }
+        if !clip.reduced && time >= m.at_us && time - m.at_us < 1400000 {
+            uv = crop(m, time - m.at_us)
+        }
+    }
+    let after = layout(clip, current)
+    let before = if weight == 1.0 { after } else { layout(clip, previous) }
+    .Some(Plan { source_us: time, before, after, after_weight: weight, screen_uv: uv })
+}

@@ -1,0 +1,73 @@
+namespace bloom_frame
+
+priv fn close(a: f64, b: f64) -> bool {
+    a - b < 0.000001 && b - a < 0.000001
+}
+
+priv fn demo() -> Clip {
+    Clip { start_us: 1000000, end_us: 5000000, camera_w: 1280, camera_h: 720 }
+}
+
+test "F2 source phase, crossfade, fit and zoom" {
+    let cues = [Cue { at_us: 0, scene: .Bubble }, Cue { at_us: 2000000, scene: .Split }]
+    let marks = [Focus { at_us: 3000000, point: Point { x: 0.5, y: 0.5 } }]
+    let .Some(z) = plan(demo(), 2200000, cues, marks) else { assert false
+        return }
+    assert close(z.screen_uv.w, 2.0 / 3.0)
+    assert close(z.screen_uv.x, 1.0 / 6.0)
+    let .Some(p) = plan(demo(), 1100000, cues, marks) else { assert false
+        return }
+    assert p.source_us == 2100000 && p.after_weight == 0.5
+    assert p.before.circular && !p.after.circular
+    assert close(p.before.camera.w, 237.6) && close(p.before.camera.x, 1639.2)
+    assert p.before.camera_uv.w == 0.5625 && p.before.camera_uv.x == 0.21875
+    assert p.after.camera.x == 960.0 && p.after.camera.y == 270.0
+    assert p.after.screen.w == 960.0 && p.after.screen.h == 540.0
+    let .Some(end) = plan(demo(), 3400000, cues, marks) else { assert false
+        return }
+    assert end.screen_uv.w == 1.0 && end.after_weight == 1.0
+    assert plan(demo(), 4000000, cues, marks) is .None
+    assert plan(demo(), -1, cues, marks) is .None
+}
+
+test "no camera and exclusive end" {
+    let c = Clip { start_us: 0, end_us: 1000000 }
+    let screen = Cue { at_us: 0, scene: .Screen }
+    let other = Cue { at_us: 1000000, scene: .Bubble }
+    let .Some(p) = plan(c, 0, [screen, other], []) else { assert false
+        return }
+    assert p.after.camera.w == 0.0 && p.before.camera.w == 0.0
+    assert plan(c, 0, [Cue { at_us: 0, scene: .Presenter }], []) is .None
+    assert plan(c, 0, [], []) is .None
+}
+
+test "reduced motion cuts and bounds at a corner" {
+    let marks = [Focus { at_us: 1000000, point: Point { x: 1.0, y: 0.0 } }]
+    let cues = [Cue { at_us: 0, scene: .Screen }, Cue { at_us: 1200000, scene: .Bubble,
+        center: .Some(Point { x: 0.0, y: 1.0 }), diameter: 0.8 }]
+    let c = demo()
+    let .Some(p) = plan(c, 200000, cues, marks) else { assert false
+        return }
+    assert p.after_weight == 0.0
+    assert close(p.screen_uv.x + p.screen_uv.w, 1.0) && p.screen_uv.y == 0.0
+    assert p.after.camera.w == 432.0 && p.after.camera.y == 648.0 && p.after.camera.x == 0.0
+    c.reduced = true
+    let .Some(cut) = plan(c, 200000, cues, marks) else { assert false
+        return }
+    assert cut.after_weight == 1.0 && cut.screen_uv.w == 1.0
+}
+
+test "coalesce live cues and preserve fade on a short trim" {
+    let a = Cue { at_us: 0, scene: .Screen }
+    let b = Cue { at_us: 500000, scene: .Bubble, live: true }
+    let c = Cue { at_us: 600000, scene: .Presenter, live: true }
+    let clip = demo()
+    clip.start_us = 650000
+    clip.end_us = 670000
+    let .Some(p) = plan(clip, 0, [a,b,c], []) else { assert false
+        return }
+    assert p.after_weight == 0.25 && p.before.camera.w == 0.0
+    assert p.after.screen.w == 0.0 && p.after.camera.w == 1920.0
+    b.live = false
+    assert plan(clip, 0, [a,b,c], []) is .None
+}
