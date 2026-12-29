@@ -3,6 +3,7 @@
 #include "ids.h"
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -90,6 +91,7 @@ class Panel {
     std::vector<Display> choices;
     Selection take;
     Token session{}, generation{};
+    std::optional<unsigned> countdown;
     Preferences preferred;
     bool lockedMotion, finished{}, cancelling{}, modal{};
     int fullHeight{}, offset{};
@@ -167,15 +169,22 @@ class Panel {
             *t = 0;
         }
     }
-    void closeInputs() {
+    void closeInputs(bool preserveDenied = false) {
+        // Checked inputs without a token are denied. Closing other previews
+        // must not silently dismiss any outstanding permission failures.
+        if (!preserveDenied || take.camera) check(CAMERA, false);
+        if (!preserveDenied || take.mic) check(MIC, false);
+        if (!preserveDenied || take.mix) check(MIX, false);
         stopPreviews();
-        for (int id : {CAMERA, MIC, MIX, CLICKS, CONSENT}) check(id, false);
+        check(CLICKS, false);
+        check(CONSENT, false);
         take.clicks = false;
         layouts();
     }
     void reset(const wstring& reason) {
         closeInputs();
         session = generation = take.display = 0;
+        countdown.reset();
         cancelling = false;
         choices.clear();
         SendMessageW(item(DISPLAY), CB_RESETCONTENT, 0, 0);
@@ -223,8 +232,7 @@ class Panel {
             if (checked(id)) {
                 t = host.preview(window, id);
                 if (!t) {
-                    closeInputs();
-                    check(id, true);
+                    closeInputs(true);
                     status(wstring(id == CAMERA ? L"Camera" : id == MIC ? L"Microphone" : L"Playback") +
                            L" unavailable. Uncheck to disable or retry after checking permissions.");
                 }
@@ -384,7 +392,11 @@ public:
         return handled;
     }
     void update(const Snapshot& s) {
-        if (!window || !session || s.session != session || s.generation <= generation || finished) return;
+        if (!window || !session || finished || s.session != session ||
+            !s.generation || s.generation < generation) return;
+        // A generation identifies a Start, not a notification. Arming ticks
+        // count down within it, then Recording or Idle ends the countdown.
+        if (s.generation != generation) countdown.reset();
         generation = s.generation;
         if (s.phase == Phase::idle) {
             reset(s.fault.empty() ? L"Cancelled. Choose a display to try again." : s.fault);
@@ -393,6 +405,8 @@ public:
             finished = true;
             DestroyWindow(window);
         } else if (!cancelling) {
+            if (countdown && s.remainingSeconds >= *countdown) return;
+            countdown = s.remainingSeconds;
             status(L"Recording in " + to_wstring(s.remainingSeconds) + L" seconds. Escape cancels.");
         }
     }

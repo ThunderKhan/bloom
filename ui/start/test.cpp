@@ -103,7 +103,7 @@ int main() {
     key(VK_ESCAPE);
     key(VK_ESCAPE);
     assert(host.actions == "PCBX" && host.cancels == 1);
-    panel.update({1, 3, Phase::idle});
+    panel.update({1, 2, Phase::idle});
     assert(!recordable());
     host.dismiss = true;
     space(PICK);
@@ -123,7 +123,15 @@ int main() {
     assert(!host.previews && !recordable() && IsDlgButtonChecked(w, MIC));
     click(FOLDER);
     assert(label(MIC) == L"Mic unavailable");
+    click(MIX);
+    assert(IsDlgButtonChecked(w, MIC) && IsDlgButtonChecked(w, MIX));
+    assert(label(MIC) == L"Mic unavailable" && label(MIX) == L"Mix unavailable");
+    click(MIX);
+    click(CONSENT);
+    assert(!recordable() && !host.previews && label(MIC) == L"Mic unavailable");
     click(MIC);
+    click(CONSENT);
+    assert(recordable() && label(MIC) == L"Microphone" && label(MIX) == L"Playback mix");
     host.deny = false;
     host.free = (512ULL << 20) + 5999999;
     click(FOLDER);
@@ -175,7 +183,14 @@ int main() {
     choose();
     click(CONSENT);
     click(RECORD_TAKE);
-    panel.update({4, 1, Phase::recording});
+    panel.update({4, 2, Phase::arming, 3});
+    assert(label(STATUS_TEXT).find(L"3 seconds") != wstring::npos);
+    panel.update({4, 2, Phase::arming, 2});
+    assert(label(STATUS_TEXT).find(L"2 seconds") != wstring::npos);
+    panel.update({4, 2, Phase::arming, 3}); // delayed earlier tick
+    panel.update({4, 1, Phase::recording}); // obsolete generation
+    assert(IsWindow(w) && label(STATUS_TEXT).find(L"2 seconds") != wstring::npos);
+    panel.update({4, 2, Phase::recording});
     assert(!IsWindow(w) && host.starts == 4 && host.cancels == 2);
     std::ifstream file("preferences.test", std::ios::binary);
     std::string bytes{std::istreambuf_iterator<char>(file), {}};
