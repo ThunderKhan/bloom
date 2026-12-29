@@ -4,7 +4,7 @@
 | --- | --- |
 | ID | T014 |
 | Type / priority | Local engine slice / P0 |
-| Status | IN_REVIEW |
+| Status | DONE |
 | Owner / reviewer | Mix builder / Mix reviewer |
 | Branch / worktree | ticket/T014 / GitHub branch |
 | Parallel wave | C |
@@ -24,8 +24,8 @@ Apply trim-aligned sample windows, mono duplication, stereo gain, saturation and
 
 ## Acceptance criteria
 
-- [ ] A 0.25 mono signal at gain 2 yields 0.5 on both channels.
-- [ ] Overload saturates with warning. All muted yields no output track.
+- [x] A 0.25 mono signal at gain 2 yields 0.5 on both channels.
+- [x] Overload saturates with warning. All muted yields no output track.
 
 ## Verification plan
 
@@ -37,7 +37,6 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline 26a8118. Candidate and independent verdict tracked on ticket/T014.
-- Run [core checks](../../shared/README.md) in core/mix. Expect 192000 F2 stereo frames and no sample at trimOut. Tests use normalized amplitudes.
-- T019 consumes the same window for review and delivery. Pin a window from the saved settings. Skip audio when emit is false. Otherwise feed each global index in [first, end_exclusive) with matching PCM16 divided by 32768. Treat missing output inside that interval as a fault. Accumulate clipping warnings until revision changes. Gain zero keeps the enabled track silent.
-- Integration evidence pending.
+Independent PASS on e84f05adf227e4074c4f9edd9e35bf09813d1112 from baseline 26a8118. Integrated via [PR #16](https://github.com/ThunderKhan/bloom/pull/16) f71f65a. [Windows checks](https://github.com/ThunderKhan/bloom/actions/runs/52546217675) and shared gates passed. Five tests per Blood engine cover global sample windows, mute, gain, stereo order, clipping and invalid inputs. T019 must consume these windows in preview and delivery.
+
+Run [core checks](../../shared/README.md) in core/mix. Supply signed PCM16 divided by 32768. Skip audio when emit is false. Otherwise require matching frames throughout the half-open window and accumulate clipping warnings.

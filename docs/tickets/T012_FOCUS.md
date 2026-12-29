@@ -4,7 +4,7 @@
 | --- | --- |
 | ID | T012 |
 | Type / priority | Local engine slice / P0 |
-| Status | IN_REVIEW |
+| Status | DONE |
 | Owner / reviewer | Focus builder / Focus reviewer |
 | Branch / worktree | ticket/T012 / GitHub branch |
 | Parallel wave | C |
@@ -24,8 +24,8 @@ Restrict collection to opted-in display interactions during active screen scenes
 
 ## Acceptance criteria
 
-- [ ] A manual mark overrides nearby click suggestions. Two nearby clicks yield one envelope.
-- [ ] No automatic points persist without consent, during pause or outside the selected display.
+- [x] A manual mark overrides nearby click suggestions. Two nearby clicks yield one envelope.
+- [x] No automatic points persist without consent, during pause or outside the selected display.
 
 ## Verification plan
 
@@ -37,7 +37,6 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline 26a8118. Candidate and review tracked in the T012 PR. Run [core checks](../../shared/README.md) inside core/focus.
-- T018 supplies physical Win32 desktop coordinates for opted-in clicks, current gate state and display-relative DIPs for deliberate marks. Filter before recording. Use positive increasing IDs across the take and active microseconds.
-- Resolve after stop. Save the resulting effective list through T009. Always supply the saved list on reopen, even when empty. T013 owns the zoom curve. No global hooks or file I/O here.
-- Integration pending.
+Independent PASS on 83c0b5f278a77e0ac9f3ed5babc025b5e752bf89 from baseline 26a8118. Integrated via [PR #17](https://github.com/ThunderKhan/bloom/pull/17) 20db5c9. [Windows checks](https://github.com/ThunderKhan/bloom/actions/runs/52546531942) and shared gates passed. Four tests per Blood engine cover opt-in filtering, DPI, precedence and saved-list reload. T018 supplies live gate and physical coordinates. T009 persists the effective list including deletions.
+
+Run [core checks](../../shared/README.md) inside core/focus. Event IDs increase across the take. Reopen with the saved list even if empty.

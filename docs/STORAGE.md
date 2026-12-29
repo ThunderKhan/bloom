@@ -13,6 +13,14 @@ A project is a movable local folder ending in .bloom. Open by explicit selection
 
 Derive media names from validated numeric sequence and closed track kind, for example groups/0/screen.mp4. Store paths nowhere in project records. Times within each media chunk start at zero. Restore the original sample index from the first global tick at or after group start. Decoder metadata and durations must match planned samples including documented codec padding. If a last partial group lacks even one video tick, truncate to the last sealed interval and explain. Never move cues to a different time. A minimum one-frame take is required.
 
+## Windows v1 handoff
+
+The group writer creates a 36-character hyphenated project GUID without braces. Pass the exact same identifier to the editor. New takes assign track IDs 1 through 4 to screen, camera, microphone and playback mix respectively. Skip disabled IDs. On read use the project descriptors. An exclusive handle on project.lock and pinned, verified directory handles must cover the whole operation, including edits. Only transfer ownership after the writer has closed.
+
+- Each commits.jsonl record contains seq, startUs, endUs, files (trackId and bytes per entry) and eventBytes. The complete.json marker contains the last committed seq and durationUs. Ignore pending files during recovery.
+- In events.jsonl the scene payload is screen, bubble, presenter or split. The camera track is named camera even in a presenter scene. Focus and click events use lowercase kinds and a two-number [x, y] payload. Resolve equal-time ordering before constructing the effective scene list. Assign positive, globally unique cue IDs across scenes and focus points. Preserve IDs through edits.
+- The initial draft starts at revision 1. Each successful save advances it by one. The effective scenes array contains id, tUs, origin (live or manual), kind, x, y and diameter. Focus entries contain id, tUs, origin (manual or click), x and y. Each gains entry contains trackId, gain and muted. Motion is a boolean. A saved empty focus array suppresses every proposal. Keep the prior validated revision in edit.json.bak.
+
 ## Write protocol
 
 1. Acquire an exclusive OS file handle on the project lock. A leftover lock name alone does not indicate ownership. Validate target on local NTFS, check free space and create metadata exclusively. Only one active project per process.

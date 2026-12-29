@@ -4,7 +4,7 @@
 | --- | --- |
 | ID | T009 |
 | Type / priority | Local engine slice / P0 |
-| Status | IN_REVIEW |
+| Status | DONE |
 | Owner / reviewer | Edits builder / Edits reviewer |
 | Branch / worktree | ticket/T009 / ../bloom-T009 |
 | Parallel wave | C |
@@ -24,8 +24,8 @@ Validate revision, effective cues and bounds. Implement immutable drafts, undo, 
 
 ## Acceptance criteria
 
-- [ ] An F2 adjustment persists across restart and undo restores the prior draft.
-- [ ] A stale base, overlap, invalid trim or interrupted replacement leaves the previous revision readable.
+- [x] An F2 adjustment persists across restart and undo restores the prior draft.
+- [x] A stale base, overlap, invalid trim or interrupted replacement leaves the previous revision readable.
 
 ## Verification plan
 
@@ -37,6 +37,6 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline 26a8118. Candidate and check results tracked in the ticket/T009 PR.
-- Run `pwsh -NoProfile -File store/edits/windows.ps1` on Windows x64. Expect PASS for synthetic F2 round trip, new history on reopen, undo and branch, malformed edits, locked destination, retry, previous revision and unchanged synthetic source bytes.
-- The host supplies the exclusive lock and verified project, ordered effective events and accepted focus suggestions. No device, application wiring, power-loss guarantee or recovery UI. Independent verdict and integration pending.
+Independent PASS on 8d6c4c2c17b25aad4fe8c5b587859f030b7a4b5a from baseline 26a8118. Integrated via [PR #18](https://github.com/ThunderKhan/bloom/pull/18) ddedc00. [Windows checks](https://github.com/ThunderKhan/bloom/actions/runs/52547194273) and shared gates passed. F2 restart, undo, redo, stale revisions, hard links, blocked saves and backup retention passed. The host must hold the project lock and pin verified local directories throughout review.
+
+Reproduce with pwsh -NoProfile -File store/edits/windows.ps1 in a disposable Windows checkout.
