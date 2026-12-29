@@ -1,6 +1,6 @@
 # Bloom specification index
 
-Proposed documentation baseline. Start with the [state ledger](../STATE.md). No build exists yet.
+Approved documentation baseline. Start with the [state ledger](../STATE.md). Only isolated feasibility builds exist.
 
 | Decision or task | Read |
 | --- | --- |
