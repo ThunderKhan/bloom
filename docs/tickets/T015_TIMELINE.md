@@ -4,9 +4,9 @@
 | --- | --- |
 | ID | T015 |
 | Type / priority | Frontend slice / P0 |
-| Status | DRAFT |
-| Owner / reviewer | Unassigned / Unassigned |
-| Branch / worktree | ticket/T015 / ../bloom-T015 (planned) |
+| Status | IN_REVIEW |
+| Owner / reviewer | Timeline builder / Independent reviewer |
+| Branch / worktree | ticket/T015 / GitHub branch |
 | Parallel wave | C |
 | Prerequisites | Independent PASS and integration of [T002](T002_CONTRACT.md) |
 | Requirement | [FR-015](../REQUIREMENTS.md) |
@@ -37,8 +37,8 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — pending
-- Commands, inputs, expected and observed results — pending
-- Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — pending assignment
-- Integrated revision and evidence link — pending
+Baseline 8944d806c06b546b7cb38907cdbe58f2639f2167. Review the candidate and its Windows run on the ticket/T015 PR. Scope includes ui/timeline, this ticket and the delegated timeline workflow.
+
+From ui/timeline in the x64 VS tools prompt with SDK 10.0.26100.0 run the two build commands in [timeline.yml](../../.github/workflows/timeline.yml), then test.exe. Expect identical actions for the clamped numeric and mouse positions, unchanged split, revisioned save, reversible zoom deletion, named controls, rejected invalid edits and retained focus after cancel.
+
+The host supplies validated Review data and implements the edit, persistence and preview seams. Call Panel::key before dialog translation and Panel::canClose before destroying the parent. The fixture exercises native controls with synthetic inputs only. T020 owns host wiring, scrolling and actual media. T023 owns attended Narrator, scaling, contrast and keyboard trials. Independent review and integration pending.

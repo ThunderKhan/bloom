@@ -1,0 +1,434 @@
+#pragma once
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <windowsx.h>
+#include <commctrl.h>
+#include <algorithm>
+#include <charconv>
+#include <cmath>
+#include <cstdint>
+#include <string>
+#include <vector>
+#include "ids.h"
+
+namespace timeline {
+using Time = int64_t;
+using Id = uint64_t;
+using std::wstring;
+using std::to_wstring;
+enum class Layout { Screen, Bubble, Presenter, Split };
+constexpr const wchar_t* layouts[]{L"Screen", L"Bubble", L"Presenter", L"Split"};
+struct Scene {
+    Id id;
+    Time us;
+    Layout layout;
+    double x = .915625, y = .85, diameter = .22;
+    bool manual = false;
+    bool operator==(const Scene&) const = default;
+};
+struct Zoom {
+    Id id;
+    Time us;
+    double x, y;
+    bool manual;
+    bool operator==(const Zoom&) const = default;
+};
+struct Audio {
+    Id track;
+    bool mic;
+    double gain;
+    bool muted;
+    bool operator==(const Audio&) const = default;
+};
+struct Draft {
+    Time in, out;
+    std::vector<Scene> scenes;
+    std::vector<Zoom> zooms;
+    std::vector<Audio> audio;
+    bool motion;
+    bool operator==(const Draft&) const = default;
+};
+struct View {
+    Id session, generation, revision;
+    Time sealed;
+    bool dirty, camera;
+    Draft draft;
+};
+enum class Op { Edit, Undo, Redo, Save };
+struct Action {
+    Id session, generation, base;
+    Op op;
+    Draft draft; // Only Edit carries replacement values.
+    bool operator==(const Action&) const = default;
+};
+// In-process host seam. Supply validated Review snapshots and serialized replies.
+// The preview hook queues latest-only work. Painting only reads a cached image.
+struct Host {
+    virtual const wchar_t* submit(const Action&, View& reply) = 0;
+    virtual void seek(Time us) = 0;
+    virtual void paint(HDC, RECT, bool sourceCoordinates) = 0;
+    virtual ~Host() = default;
+};
+
+inline void check(bool ok, const wchar_t* hint) {
+    if (!ok) throw hint;
+}
+inline void validate(const Draft& d, Time sealed, bool camera) {
+    check(d.in >= 0 && d.in < d.out && d.out <= sealed,
+          L"Trim start must precede end within the recording.");
+    Time last = -200000;
+    for (auto& s : d.scenes) {
+        check(s.us >= last + 200000 && s.us < sealed,
+              L"Keep scene changes in order, at least 200000 us apart.");
+        check(camera || s.layout == Layout::Screen, L"No camera in this recording.");
+        last = s.us;
+    }
+    size_t i = 0;
+    last = -1400000;
+    for (auto& z : d.zooms) {
+        check(z.us >= last + 1400000 && z.us < sealed,
+              L"Keep zooms in order, at least 1400000 us apart.");
+        while (i + 1 < d.scenes.size() && d.scenes[i+1].us <= z.us) ++i;
+        check(d.scenes[i].layout != Layout::Presenter, L"Zoom needs a visible screen.");
+        last = z.us;
+    }
+}
+
+class Panel {
+    Host& host;
+    View view;
+    HWND win{};
+    size_t marker{}, track{};
+    Time play{};
+    bool filling{}, pending{}, dragging{};
+    POINT offset{};
+    static constexpr int range = 10000;
+
+    HWND item(int id) const { return GetDlgItem(win, id); }
+    LRESULT send(int id, UINT msg, WPARAM a = 0, LPARAM b = 0) const {
+        return SendMessageW(item(id), msg, a, b);
+    }
+    void put(int id, const wstring& s) { SetDlgItemTextW(win, id, s.c_str()); }
+    void announce(const wchar_t* s) {
+        put(T_STATUS, s);
+        NotifyWinEvent(EVENT_OBJECT_LIVEREGIONCHANGED, item(T_STATUS), OBJID_CLIENT, CHILDID_SELF);
+    }
+    template<class N> void show(int id, N value) {
+        char buf[64];
+        auto r = std::to_chars(buf, buf + sizeof buf, value);
+        put(id, wstring(buf, r.ptr));
+    }
+    template<class N> N read(int id) {
+        wchar_t wide[64];
+        int n = GetDlgItemTextW(win, id, wide, 64);
+        char buf[64];
+        const auto hint = L"Enter a valid number. Use whole microseconds and a decimal point for fractions.";
+        check(n && n < 63, hint);
+        for (int i = 0; i < n; ++i) {
+            check(wide[i] < 128, hint);
+            buf[i] = char(wide[i]);
+        }
+        N value{};
+        auto r = std::from_chars(buf, buf+n, value);
+        check(r.ec == std::errc{} && r.ptr == buf+n && std::isfinite(double(value)), hint);
+        return value;
+    }
+    bool zoom() const { return marker >= view.draft.scenes.size(); }
+    size_t zi() const { return marker - view.draft.scenes.size(); }
+    bool bubble() const { return !zoom() && send(T_LAYOUT, CB_GETCURSEL) == int(Layout::Bubble); }
+    void enableFields() {
+        for (int id : {T_X, T_Y, T_PAD}) EnableWindow(item(id), zoom() || bubble());
+        EnableWindow(item(T_SIZE), bubble());
+        EnableWindow(item(T_REMOVE), zoom() && !pending);
+        EnableWindow(item(T_AT), marker != 0);
+        EnableWindow(item(T_LAYOUT), !zoom() && view.camera);
+        EnableWindow(item(T_MARK), !pending);
+        EnableWindow(item(T_TRACK), !pending && !view.draft.audio.empty());
+        for (int id : {T_MUTE, T_GAIN, T_LEVEL}) EnableWindow(item(id), !view.draft.audio.empty());
+        InvalidateRect(item(T_PAD), nullptr, TRUE);
+    }
+    void add(int id, const wstring& text) {
+        check(send(id, CB_ADDSTRING, 0, LPARAM(text.c_str())) >= 0, L"Cannot list cues. Reopen review.");
+    }
+    int position(Time us) const { return int(std::round(double(us) / view.sealed * range)); }
+    void seek(Time us) {
+        play = std::clamp<Time>(us, 0, view.sealed - 1);
+        show(T_CLOCK, play);
+        send(T_RULER, TBM_SETPOS, TRUE, position(play));
+        host.seek(play);
+        InvalidateRect(item(T_PAD), nullptr, TRUE);
+    }
+    void fill() {
+        filling = true;
+        pending = false;
+        const auto& d = view.draft;
+        if (marker >= d.scenes.size() + d.zooms.size()) marker = 0;
+        show(T_IN, d.in);
+        show(T_OUT, d.out);
+        send(T_START, TBM_SETPOS, TRUE, position(d.in));
+        send(T_END, TBM_SETPOS, TRUE, position(d.out));
+        CheckDlgButton(win, T_MOTION, d.motion);
+        send(T_MARK, CB_RESETCONTENT);
+        for (size_t i = 0; i < d.scenes.size(); ++i) {
+            auto& s = d.scenes[i];
+            Time end = i+1 < d.scenes.size() ? d.scenes[i+1].us : view.sealed;
+            add(T_MARK, wstring(layouts[int(s.layout)]) + L" " + to_wstring(s.us) +
+                L" - " + to_wstring(end) + L" us");
+        }
+        for (auto& z : d.zooms)
+            add(T_MARK, wstring(z.manual ? L"Manual zoom " : L"Click zoom ") +
+                to_wstring(z.us) + L" - " + to_wstring(z.us + std::min<Time>(1400000, view.sealed-z.us)) + L" us");
+        send(T_MARK, CB_SETCURSEL, marker);
+        if (zoom()) {
+            auto& z = d.zooms[zi()];
+            show(T_AT, z.us);
+            show(T_X, z.x);
+            show(T_Y, z.y);
+            put(T_SIZE, L"");
+            send(T_LAYOUT, CB_SETCURSEL, WPARAM(-1));
+        } else {
+            auto& s = d.scenes[marker];
+            show(T_AT, s.us);
+            show(T_X, s.x);
+            show(T_Y, s.y);
+            show(T_SIZE, s.diameter);
+            send(T_LAYOUT, CB_SETCURSEL, int(s.layout));
+        }
+        if (!d.audio.empty()) {
+            auto& a = d.audio[track];
+            show(T_GAIN, a.gain);
+            CheckDlgButton(win, T_MUTE, a.muted);
+            send(T_LEVEL, TBM_SETPOS, TRUE, std::lround(a.gain * 100));
+            send(T_TRACK, CB_SETCURSEL, track);
+        }
+        enableFields();
+        filling = false;
+        seek(play);
+        announce(view.dirty ? L"Unsaved edits" : L"No unsaved edits");
+    }
+    bool submit(Op op, Draft d = {}) {
+        View reply{};
+        auto error = host.submit({view.session, view.generation, view.revision, op, std::move(d)}, reply);
+        if (error) { announce(error); return false; }
+        check(reply.session == view.session && reply.generation == view.generation &&
+              reply.revision == view.revision + (op == Op::Save) &&
+              (op != Op::Save || !reply.dirty), L"Stale reply. Refresh the review.");
+        view = std::move(reply);
+        fill();
+        return true;
+    }
+    bool apply() {
+        if (!pending) return true;
+        auto d = view.draft;
+        d.in = read<Time>(T_IN);
+        d.out = read<Time>(T_OUT);
+        d.motion = IsDlgButtonChecked(win, T_MOTION) == BST_CHECKED;
+        auto coords = [&](auto& c) {
+            c.x = read<double>(T_X);
+            c.y = read<double>(T_Y);
+            check(c.x >= 0 && c.x <= 1 && c.y >= 0 && c.y <= 1, L"Center must be in 0 to 1.");
+        };
+        if (zoom()) {
+            auto& z = d.zooms[zi()];
+            z.us = read<Time>(T_AT);
+            coords(z);
+            if (z != view.draft.zooms[zi()]) z.manual = true;
+        } else {
+            auto& s = d.scenes[marker];
+            if (marker) s.us = read<Time>(T_AT);
+            s.layout = Layout(send(T_LAYOUT, CB_GETCURSEL));
+            if (bubble()) {
+                coords(s);
+                s.diameter = read<double>(T_SIZE);
+                check(s.diameter >= .12 && s.diameter <= .40, L"Diameter must be 0.12 to 0.40.");
+                double ry = s.diameter / 2, rx = ry * 9 / 16;
+                s.x = std::clamp(s.x, rx, 1-rx);
+                s.y = std::clamp(s.y, ry, 1-ry);
+            }
+            if (s != view.draft.scenes[marker]) s.manual = true;
+        }
+        if (!d.audio.empty()) {
+            auto& a = d.audio[track];
+            a.muted = IsDlgButtonChecked(win, T_MUTE) == BST_CHECKED;
+            a.gain = read<double>(T_GAIN);
+            check(a.gain >= 0 && a.gain <= 2, L"Gain must be 0 to 2.");
+        }
+        validate(d, view.sealed, view.camera);
+        if (d == view.draft) { fill(); return true; }
+        return submit(Op::Edit, std::move(d));
+    }
+    void command(int id, int code) {
+        if (filling) return;
+        if (code == EN_CHANGE || (code == CBN_SELCHANGE && id == T_LAYOUT) ||
+            (code == BN_CLICKED && (id == T_MOTION || id == T_MUTE))) {
+            if (!pending) announce(L"Apply or reset fields to change selection.");
+            pending = true;
+            enableFields();
+            return;
+        }
+        if (code == CBN_SELCHANGE && (id == T_MARK || id == T_TRACK)) {
+            auto index = send(id, CB_GETCURSEL);
+            if (index < 0 || pending) return;
+            if (id == T_MARK) {
+                marker = size_t(index);
+                play = zoom() ? view.draft.zooms.at(zi()).us : view.draft.scenes.at(marker).us;
+            } else track = size_t(index);
+            fill();
+        }
+        if (code != BN_CLICKED) return;
+        switch (id) {
+        case T_REMOVE:
+            if (zoom() && !pending) {
+                auto d = view.draft;
+                d.zooms.erase(d.zooms.begin() + zi());
+                submit(Op::Edit, std::move(d));
+            }
+            break;
+        case T_APPLY: apply(); break;
+        case T_RESET: fill(); break;
+        case T_UNDO: case T_REDO:
+            if (pending) announce(L"Apply or reset the current fields first.");
+            else submit(id == T_UNDO ? Op::Undo : Op::Redo);
+            break;
+        case T_SAVE: if (apply() && view.dirty) submit(Op::Save); break;
+        }
+    }
+    void scroll(int id, int code) {
+        if (code == TB_ENDTRACK) return;
+        auto pos = send(id, TBM_GETPOS);
+        Time t = view.sealed / range * pos + view.sealed % range * pos / range;
+        if (id == T_RULER) {
+            if (code == TB_LINEUP || code == TB_LINEDOWN) {
+                // Find the tick containing this time, without accumulating rounded frame periods.
+                auto frame = play / 1000000 * 30 + ((play % 1000000 + 1)*30-1) / 1000000;
+                frame += code == TB_LINEUP ? -1 : 1;
+                t = frame / 30 * 1000000 + frame % 30 * 1000000 / 30;
+            }
+            seek(t);
+        } else if (id == T_LEVEL) show(T_GAIN, double(pos)/100);
+        else show(id == T_START ? T_IN : T_OUT, t);
+    }
+
+    RECT area() const {
+        RECT r{};
+        GetClientRect(item(T_PAD), &r);
+        LONG w = std::min(r.right, r.bottom*16/9);
+        LONG h = w*9/16;
+        return {(r.right-w)/2, (r.bottom-h)/2, (r.right-w)/2+w, (r.bottom-h)/2+h};
+    }
+    void draw(HDC dc) {
+        RECT r = area();
+        host.paint(dc, r, zoom());
+        if (!(bubble() || zoom())) return;
+        try {
+            auto w = r.right-r.left, h = r.bottom-r.top;
+            int x = r.left + int(std::round(w*std::clamp(read<double>(T_X), 0., 1.)));
+            int y = r.top + int(std::round(h*std::clamp(read<double>(T_Y), 0., 1.)));
+            int a = zoom() ? 6 : int(h*std::clamp(read<double>(T_SIZE), .12, .4)/2);
+            auto old = SelectObject(dc, GetStockObject(HOLLOW_BRUSH));
+            auto pen = SelectObject(dc, GetStockObject(WHITE_PEN));
+            Ellipse(dc, x-a-1, y-a-1, x+a+1, y+a+1);
+            SelectObject(dc, GetStockObject(BLACK_PEN));
+            Ellipse(dc, x-a, y-a, x+a, y+a);
+            SelectObject(dc, pen);
+            SelectObject(dc, old);
+        } catch (const wchar_t* hint) { announce(hint); }
+    }
+    static LRESULT CALLBACK pad(HWND h, UINT msg, WPARAM w, LPARAM l, UINT_PTR, DWORD_PTR data) {
+        auto& p = *reinterpret_cast<Panel*>(data);
+        if (msg == WM_PAINT) {
+            PAINTSTRUCT ps{};
+            auto dc = BeginPaint(h, &ps);
+            FillRect(dc, &ps.rcPaint, GetSysColorBrush(COLOR_BTNFACE));
+            try { p.draw(dc); } catch (...) { p.announce(L"Preview unavailable."); }
+            EndPaint(h, &ps);
+            return 0;
+        }
+        if (msg == WM_CAPTURECHANGED) p.dragging = false;
+        if (msg == WM_LBUTTONDOWN) {
+            SetCapture(h);
+            p.dragging = true;
+        }
+        if (p.dragging && (msg == WM_MOUSEMOVE || msg == WM_LBUTTONUP)) {
+            auto r = p.area();
+            p.show(T_X, std::clamp(double(GET_X_LPARAM(l)-r.left)/(r.right-r.left), 0., 1.));
+            p.show(T_Y, std::clamp(double(GET_Y_LPARAM(l)-r.top)/(r.bottom-r.top), 0., 1.));
+            if (msg == WM_LBUTTONUP) {
+                p.dragging = false;
+                ReleaseCapture();
+                SendMessageW(p.win, WM_COMMAND, T_APPLY, 0);
+            }
+            return 0;
+        }
+        if (msg == WM_LBUTTONDOWN) return 0;
+        return DefSubclassProc(h, msg, w, l);
+    }
+    static INT_PTR CALLBACK dialog(HWND h, UINT msg, WPARAM w, LPARAM l) {
+        if (msg == WM_INITDIALOG) {
+            auto p = reinterpret_cast<Panel*>(l);
+            SetWindowLongPtrW(h, DWLP_USER, l);
+            p->win = h;
+            return TRUE;
+        }
+        auto p = reinterpret_cast<Panel*>(GetWindowLongPtrW(h, DWLP_USER));
+        if (!p) return FALSE;
+        try {
+            if (msg == WM_COMMAND) p->command(LOWORD(w), HIWORD(w));
+            else if (msg == WM_HSCROLL && l) p->scroll(GetDlgCtrlID(HWND(l)), LOWORD(w));
+            else if (msg == WM_NCDESTROY) p->win = nullptr;
+            else return FALSE;
+        } catch (const wchar_t* hint) { p->announce(hint); }
+          catch (...) { p->announce(L"Review failed. Check the project and retry."); }
+        return TRUE;
+    }
+public:
+    Panel(Host& h, View initial) : host(h), view(std::move(initial)) {}
+    Panel(const Panel&) = delete;
+    ~Panel() { if (win) DestroyWindow(win); }
+    HWND create(HWND parent) {
+        INITCOMMONCONTROLSEX init{sizeof init, ICC_BAR_CLASSES};
+        check(!win && InitCommonControlsEx(&init), L"Cannot initialize controls.");
+        check(CreateDialogParamW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDD_TIMELINE),
+              parent, dialog, LPARAM(this)) != nullptr, L"Cannot create review.");
+        check(SetWindowSubclass(item(T_PAD), pad, 1, DWORD_PTR(this)), L"Cannot bind preview.");
+        for (int id : {T_START, T_END, T_RULER, T_LEVEL})
+            send(id, TBM_SETRANGEMAX, TRUE, id == T_LEVEL ? 200 : range);
+        for (auto layout : layouts) {
+            add(T_LAYOUT, layout);
+            if (!view.camera) break;
+        }
+        for (auto& a : view.draft.audio) add(T_TRACK, a.mic ? L"Microphone" : L"Playback");
+        play = view.draft.in;
+        fill();
+        return win;
+    }
+    // Call before IsDialogMessageW in the owner's message pump.
+    bool key(const MSG& m, bool ctrl) {
+        if (m.message != WM_KEYDOWN || !IsChild(win, m.hwnd)) return false;
+        int id = GetDlgCtrlID(m.hwnd);
+        if (id == T_IN || id == T_OUT || id == T_AT || id == T_X || id == T_Y ||
+            id == T_SIZE || id == T_GAIN) return false;
+        int action = ctrl ? (m.wParam == 'Z' ? T_UNDO : m.wParam == 'Y' ? T_REDO :
+                    m.wParam == 'S' ? T_SAVE : 0) :
+                    (m.wParam == VK_DELETE && id == T_MARK && zoom() ? T_REMOVE : 0);
+        if (action) SendMessageW(win, WM_COMMAND, action, 0);
+        return action != 0;
+    }
+    bool canClose(auto prompt) {
+        if (!pending && !view.dirty) return true;
+        HWND prior = GetFocus();
+        int result = prompt();
+        if (result == IDYES) SendMessageW(win, WM_COMMAND, T_SAVE, 0);
+        if (prior && IsWindowEnabled(prior)) SetFocus(prior);
+        return result == IDNO || (result == IDYES && !pending && !view.dirty);
+    }
+    bool canClose() {
+        return canClose([&] {
+            return MessageBoxW(GetAncestor(win, GA_ROOT), L"Save changes before closing?",
+                L"Review", MB_YESNOCANCEL | MB_DEFBUTTON3 | MB_ICONQUESTION);
+        });
+    }
+};
+}

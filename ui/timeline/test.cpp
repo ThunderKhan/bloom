@@ -1,0 +1,132 @@
+#include "timeline.h"
+#include <oleacc.h>
+#include <cassert>
+#include <iostream>
+
+using namespace timeline;
+
+struct Fake final : Host {
+    View v{42,3,1,6000000,false,true,{1000000,5000000,
+        {{1,0,Layout::Bubble},{2,2000000,Layout::Split}},
+        {{3,3000000,.5,.5,true}}, {{3,true,1,false}},true}};
+    Draft disk = v.draft;
+    std::vector<Draft> undo, redo;
+    std::vector<Action> sent;
+    bool blocked{}, stale{};
+    Time at{};
+    void seek(Time us) override { at = us; }
+    void paint(HDC dc, RECT r, bool) override { FillRect(dc, &r, GetSysColorBrush(COLOR_WINDOW)); }
+    const wchar_t* submit(const Action& a, View& reply) override {
+        sent.push_back(a);
+        assert(a.session == 42 && a.generation == 3 && a.base == v.revision);
+        if (stale) { reply = v; ++reply.generation; return nullptr; }
+        switch (a.op) {
+        case Op::Edit: undo.push_back(v.draft); redo.clear(); v.draft = a.draft; break;
+        case Op::Undo:
+            if (undo.empty()) return L"Nothing to undo";
+            redo.push_back(v.draft); v.draft = undo.back(); undo.pop_back(); break;
+        case Op::Redo:
+            if (redo.empty()) return L"Nothing to redo";
+            undo.push_back(v.draft); v.draft = redo.back(); redo.pop_back(); break;
+        case Op::Save:
+            if (blocked) return L"Busy. Retry save.";
+            disk = v.draft; ++v.revision; break;
+        }
+        v.dirty = a.op != Op::Save;
+        reply = v;
+        return nullptr;
+    }
+};
+
+static wstring name(HWND h) {
+    IAccessible* object{};
+    assert(SUCCEEDED(AccessibleObjectFromWindow(h, OBJID_CLIENT, IID_IAccessible, (void**)&object)));
+    VARIANT self{};
+    self.vt = VT_I4;
+    self.lVal = CHILDID_SELF;
+    BSTR str{};
+    auto hr = object->get_accName(self, &str);
+    object->Release();
+    assert(hr == S_OK && str);
+    wstring value(str);
+    SysFreeString(str);
+    return value;
+}
+
+int main() {
+    assert(SUCCEEDED(OleInitialize(nullptr)));
+    auto owner = CreateWindowExW(0, L"STATIC", L"F2", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+        0,0,1000,700,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+    assert(owner);
+    Fake peer;
+    Panel p(peer, peer.v);
+    auto win = p.create(owner);
+    auto control = [&](int id){ return GetDlgItem(win,id); };
+    auto click = [&](int id){ SendMessageW(control(id), BM_CLICK, 0, 0); };
+    auto choose = [&](int id,int index) {
+        SendMessageW(control(id), CB_SETCURSEL, index, 0);
+        SendMessageW(win, WM_COMMAND, MAKEWPARAM(id,CBN_SELCHANGE), LPARAM(control(id)));
+    };
+    auto key = [&](int id,int k,bool ctrl=true) {
+        MSG msg{control(id),WM_KEYDOWN,WPARAM(k)};
+        return p.key(msg,ctrl);
+    };
+    auto set = [&](int id,const wchar_t* value){ SetWindowTextW(control(id), value); };
+    auto get = [&](int id){ wchar_t text[256]; GetWindowTextW(control(id),text,256); return wstring(text); };
+    assert(name(control(T_SAVE)) == L"Save");
+    assert(name(control(T_X)).find(L"Center X") != wstring::npos);
+    assert(get(T_MARK) == L"Bubble 0 - 2000000 us");
+    assert(peer.at == 1000000);
+    SendMessageW(win, WM_HSCROLL, TB_LINEDOWN, LPARAM(control(T_RULER)));
+    assert(peer.at == 1033333);
+    assert(!key(T_X,'Z'));
+    set(T_X,L"0.25"); set(T_Y,L"0.5");
+    click(T_APPLY);
+    assert(peer.sent.size() == 1);
+    auto numeric = peer.sent.back();
+    assert(numeric.draft.scenes[0].x == .25 && numeric.draft.scenes[0].y == .5);
+    assert(numeric.draft.scenes[1] == peer.disk.scenes[1]);
+    assert(key(T_MARK,'Z') && peer.v.draft == peer.disk);
+    auto pad = control(T_PAD);
+    RECT r{};
+    GetClientRect(pad,&r);
+    int w = std::min(r.right,r.bottom*16/9);
+    int h = w*9/16;
+    SendMessageW(pad,WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(w-10,h-10));
+    SendMessageW(pad,WM_MOUSEMOVE,MK_LBUTTON,MAKELPARAM(-5,-5));
+    SendMessageW(pad,WM_LBUTTONUP,0,MAKELPARAM(-5,-5));
+    assert(peer.v.draft.scenes[0].x == .11*9/16 && peer.v.draft.scenes[0].y == .11);
+    auto drag = peer.sent.back();
+    assert(key(T_MARK,'Z'));
+    set(T_X,L"0"); set(T_Y,L"0"); click(T_APPLY);
+    assert(peer.sent.back() == drag);
+    assert(key(T_SAVE,'S') && peer.disk == drag.draft && peer.v.revision == 2);
+    choose(T_MARK,2);
+    assert(peer.at == 3000000 && get(T_MARK) == L"Manual zoom 3000000 - 4400000 us");
+    assert(key(T_MARK,VK_DELETE,false) && peer.v.draft.zooms.empty());
+    assert(key(T_MARK,'Z') && peer.v.draft.zooms.size()==1);
+    assert(key(T_MARK,'Y') && peer.v.draft.zooms.empty());
+    auto before = peer.sent.size();
+    set(T_OUT,L"1000000"); click(T_APPLY);
+    assert(peer.sent.size()==before && get(T_STATUS).starts_with(L"Trim start"));
+    assert(!p.canClose([]{return IDYES;}));
+    click(T_RESET);
+    set(T_GAIN,L"nan"); click(T_APPLY);
+    assert(peer.sent.size()==before);
+    set(T_GAIN,L"1.25"); click(T_MUTE); click(T_APPLY);
+    assert(peer.v.draft.audio[0].muted && peer.v.draft.audio[0].gain == 1.25);
+    assert(peer.sent.back().base == 2);
+    SetFocus(control(T_GAIN));
+    assert(!p.canClose([&]{SetFocus(control(T_SAVE));return IDCANCEL;}));
+    assert(GetFocus() == control(T_GAIN));
+    peer.blocked = true;
+    assert(!p.canClose([]{return IDYES;}) && peer.v.dirty);
+    peer.blocked = false;
+    peer.stale = true;
+    assert(!p.canClose([]{return IDYES;}) && get(T_STATUS).starts_with(L"Stale"));
+    peer.stale = false;
+    assert(p.canClose([]{return IDYES;}) && !peer.v.dirty && peer.v.revision==3);
+    DestroyWindow(owner);
+    OleUninitialize();
+    std::cout << "PASS F2 native controls, names, drag, history, save, validation and close\n";
+}
