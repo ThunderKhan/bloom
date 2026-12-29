@@ -4,8 +4,8 @@
 | --- | --- |
 | ID | T011 |
 | Type / priority | Frontend slice / P0 |
-| Status | IN_REVIEW |
-| Owner / reviewer | Live builder / Coordinator |
+| Status | DONE |
+| Owner / reviewer | Live builder / Live reviewer |
 | Branch / worktree | ticket/T011 / isolated GitHub branch |
 | Parallel wave | C |
 | Prerequisites | Independent PASS and integration of [T002](T002_CONTRACT.md) |
@@ -24,8 +24,8 @@ Show acknowledged sources and elapsed time. Register scoped shortcuts, tray fall
 
 ## Acceptance criteria
 
-- [ ] All available layouts and pause are reachable while active badges survive hidden scenes.
-- [ ] Conflicting shortcuts do not override other apps. Failed exclusion hides the strip and retains Stop access.
+- [x] All available layouts and pause are reachable while active badges survive hidden scenes.
+- [x] Conflicting shortcuts do not override other apps. Failed exclusion hides the strip and retains Stop access.
 
 ## Verification plan
 
@@ -37,6 +37,6 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Based on 8944d806c06b546b7cb38907cdbe58f2639f2167. Candidate SHA and CI evidence on the ticket/T011 pull request.
-- Owned ui/live, this ticket and delegated .github/workflows/live.yml. See [reproduction](../../ui/live/README.md).
-- Independent review and integration pending. T018 must verify decoded pixels, actual shell and shortcut delivery. T023 owns attended accessibility checks.
+Independent PASS on a820f9ff0ea1ef024f8c04af7de05635a4ee4147 from baseline 8944d80. Integrated via [PR #22](https://github.com/ThunderKhan/bloom/pull/22) 5b4d77b. [Windows checks](https://github.com/ThunderKhan/bloom/actions/runs/52602643741) and shared gates passed. The Windows presenter tests passed, including shortcut conflicts, hidden-strip fallback and queued Stop during Resume. T018 must verify actual shell delivery and decoded capture exclusion.
+
+Reproduce with the [Windows workflow](../../.github/workflows/live.yml) from an isolated checkout. Attended keyboard and screen reader checks remain in T023.

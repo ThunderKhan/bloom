@@ -4,7 +4,7 @@
 | --- | --- |
 | ID | T010 |
 | Type / priority | Frontend slice / P0 |
-| Status | IN_REVIEW |
+| Status | DONE |
 | Owner / reviewer | Start builder / Start reviewer |
 | Branch / worktree | ticket/T010 / GitHub branch |
 | Parallel wave | C |
@@ -24,8 +24,8 @@ Build native source summary, optional previews and meters, disk estimate, prefer
 
 ## Acceptance criteria
 
-- [ ] Keyboard selection reaches Record with explicit display and optional sources off by default.
-- [ ] A canceled countdown or denial closes preview and never persists samples or opt-ins.
+- [x] Keyboard selection reaches Record with explicit display and optional sources off by default.
+- [x] A canceled countdown or denial closes preview and never persists samples or opt-ins.
 
 ## Verification plan
 
@@ -37,8 +37,6 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — 8944d80, see PR head. ui/start, this ticket and delegated .github/workflows/start.yml
-- Commands, inputs, expected and observed results — see Start panel Windows job on PR. Tests exercise native controls with synthetic host and disposable preferences.
-- Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — Host wiring, physical consent, Narrator and scaling trials deferred. Review PR checks.
-- Integrated revision and evidence link — pending
+Independent PASS on 456ea551d8a9ca624c389f974be5161d96f65048 from baseline 8944d80. Integrated via [PR #23](https://github.com/ThunderKhan/bloom/pull/23) 996905a. [Windows checks](https://github.com/ThunderKhan/bloom/actions/runs/52602984380) and shared gates passed. Synthetic picker, low disk, consent reset, consecutive denials and countdown ticks passed. T018 supplies the picker, real preview streams, session and preference storage.
+
+Reproduce with the [Windows workflow](../../.github/workflows/start.yml) from an isolated checkout. Attended keyboard and screen reader checks remain in T023.

@@ -4,7 +4,7 @@
 | --- | --- |
 | ID | T019 |
 | Type / priority | Integration / P0 |
-| Status | IN_REVIEW |
+| Status | DONE |
 | Owner / reviewer | Render builder / Render reviewer |
 | Branch / worktree | ticket/T019 / GitHub branch |
 | Parallel wave | D |
@@ -24,8 +24,8 @@ Decode verified groups, apply D3D plan and color conversion, synchronize playbac
 
 ## Acceptance criteria
 
-- [ ] F2 after random seeks matches linear render and correct mix at each landmark.
-- [ ] Late seeks cannot replace the newest preview. Decode failure stops rendering with a recoverable fault.
+- [x] F2 after random seeks matches linear render and correct mix at each landmark.
+- [x] Late seeks cannot replace the newest preview. Decode failure stops rendering with a recoverable fault.
 
 ## Verification plan
 
@@ -37,4 +37,6 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline 8944d80. Run pwsh -NoProfile -File media/render/windows.ps1 in an isolated Windows checkout. Review and evidence on the T019 PR.
+Independent PASS on 61cf574b89c03ad931a7edaf49467b76a7562d27 from baseline 8944d80. Integrated via [PR #21](https://github.com/ThunderKhan/bloom/pull/21) 32bb0bb. [Windows checks](https://github.com/ThunderKhan/bloom/actions/runs/52603038461) and shared gates passed. F2 passed with real T013 and T014 logic, generated T008 groups, 120 ordered frames, nine random seeks and 192000 stereo pairs. T020 must schedule physical playback, verify latency and expand landmark checks around every edit and trim.
+
+Reproduce with the [Windows workflow](../../.github/workflows/render.yml) from an isolated checkout. See [renderer integration](../../media/render/README.md).
