@@ -88,9 +88,15 @@ def export(folder):
     manifest = folder / "screen.txt"
     manifest.write_text("".join(f"file 'screen-{i}.mp4'\n" for i in range(6)))
     target = folder / "export.mp4"
-    run(*FF, "-f", "concat", "-i", manifest, "-f", "lavfi", "-i",
-        r"aevalsrc=if(lt(mod(t+3\,5)\,0.1)\,0.5*sin(2*PI*1000*t)\,0):s=48000:d=30",
-        "-c:v", "copy", "-c:a", "aac", "-ac", "2", "-b:a", "160k", target)
+    concat = [*FF, "-f", "concat", "-i", manifest]
+    if (folder / "tone.mp4").exists():
+        run(*concat, "-i", folder / "tone.mp4", "-map", "0:v", "-map", "1:a", "-c", "copy", target)
+    else:
+        run(*concat, "-f", "lavfi", "-i",
+            r"aevalsrc=if(lt(mod(t+3\,5)\,0.1)\,0.5*sin(2*PI*1000*t)\,0):s=48000:d=30",
+            "-c:v", "copy", "-c:a", "aac", "-ac", "2", "-b:a", "160k", target)
+    check(run("ffprobe", "-v", "error", "-select_streams", "a", "-show_entries",
+              "stream=codec_name", "-of", "csv=p=0", target).strip() == b"aac", "expected AAC")
     flashes = inspect(target, 0, 900)
     data = array("h", run(*FF, "-i", target, "-vn", "-ac", "1",
                          "-ar", "48000", "-f", "s16le", "-"))
@@ -111,6 +117,7 @@ def export(folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--native", type=Path, help="probe.cpp synthetic output directory")
+    parser.add_argument("--kill-test", type=Path, help="synthetic probe executable")
     args = parser.parse_args()
     print(run("ffmpeg", "-version").decode().splitlines()[0])
     check(not encoder_supported("missing_bloom_encoder"), "negative preflight")
@@ -118,6 +125,7 @@ def main():
     with TemporaryDirectory() as work:
         folder = Path(work)
         if args.native:
+            (folder / "tone.mp4").write_bytes((args.native / "tone.mp4").read_bytes())
             # Copy the fixture files only. Never write into a supplied directory.
             for source in ["screen", "camera"]:
                 for i in range(6):
@@ -138,7 +146,26 @@ def main():
                                 capture_output=True, timeout=15)
         print("Interrupted single MP4 probe exit", result.returncode)
         print("PASS fixture: 1800 ticks, 12 independent chunks, 2 recovered FFmpeg groups")
-        print("Device sync and native interruption still require attended testing.")
+        if args.kill_test:
+            with subprocess.Popen([args.kill_test.resolve(), "synthetic"], cwd=folder,
+                                  stdout=subprocess.PIPE, text=True) as proc:
+                try:
+                    for line in proc.stdout:
+                        if line.startswith("Sealed group 1 "):
+                            break
+                    else:
+                        raise RuntimeError("native writer stopped early")
+                    proc.kill()
+                    check(proc.wait(timeout=10) != 0, "native writer exited before kill")
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+            for source in ["screen", "camera"]:
+                for i in range(2):
+                    inspect(folder / "bloom-media-output" / f"{source}-{i}.mp4",
+                            i * GROUP, GROUP, source == "camera")
+            print("PASS interrupted native writer: two pairs independently decoded")
+        print("Device sync still requires attended testing.")
 
 
 if __name__ == "__main__":

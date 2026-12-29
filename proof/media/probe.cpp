@@ -91,6 +91,8 @@ struct Writer {
     }
 };
 
+#include "tone.h"
+
 static void run(bool attended) {
     const fs::path out = "bloom-media-output";
     if (!fs::create_directory(out))
@@ -112,6 +114,7 @@ static void run(bool attended) {
         check_hresult(screen.sink->Finalize());
         check_hresult(camera.sink->Finalize());
     }
+    encodeTone(out / "tone.mp4");
     std::cout << "Writer pair opened and finalized. Input devices still closed.\n";
 #ifdef BLOOM_ATTENDED
     std::future<void> devices;

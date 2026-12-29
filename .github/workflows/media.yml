@@ -31,4 +31,4 @@ jobs:
           if ((Get-FileHash tools.zip).Hash -ne 'b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd') { throw 'Unexpected FFmpeg digest' }
           Expand-Archive tools.zip -DestinationPath tools
           $env:Path = "$(Resolve-Path tools/*/bin);$env:Path"
-          python proof/media/check.py --native bloom-media-output
+          python proof/media/check.py --native bloom-media-output --kill-test .\bloom-media.exe
