@@ -4,9 +4,9 @@
 | --- | --- |
 | ID | T001 |
 | Type / priority | Feasibility / P0 |
-| Status | DRAFT |
-| Owner / reviewer | Unassigned / Unassigned |
-| Branch / worktree | ticket/T001 / ../bloom-T001 (planned) |
+| Status | BLOCKED |
+| Owner / reviewer | Media builder / Fresh reviewer pending |
+| Branch / worktree | ticket/T001 / ../bloom-T001 |
 | Parallel wave | A |
 | Prerequisites | Approval and assignment only |
 | Requirement | [NFR-001](../REQUIREMENTS.md) |
@@ -37,8 +37,7 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — pending
-- Commands, inputs, expected and observed results — pending
-- Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — pending assignment
-- Integrated revision and evidence link — pending
+- Baseline 1dcc2346e06e1c9516efc79044800c31631e8738. Candidate and review evidence in the associated PR. Changed this ticket and [proof/media](../../proof/media/README.md).
+- Linux x86-64, Python 3.12.16 and FFmpeg 7.1.6. Ran `python3 proof/media/check.py`. Observed 1,800 correct ticks across 12 independent synthetic groups, AAC pulse offset 0 ms at 10 ms resolution, two completed groups playable after interruption. Single-file probe exited 1.
+- Hardware verdict INCONCLUSIVE. Windows compilation, physical camera calibration, native AAC and attended continuity and recovery remain unverified. See the experiment guide for the remaining work. Builder retains ownership until evidence and independent review are available.
+- Integration pending. T002 remains blocked.
