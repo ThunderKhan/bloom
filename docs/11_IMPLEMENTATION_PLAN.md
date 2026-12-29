@@ -4,10 +4,10 @@ Each row links to a standalone issue. All are P0 within this proposal. Dependenc
 
 | Wave | Exit |
 | --- | --- |
-| A | Windows ABI and real media decisions |
+| A | Windows ABI, synthetic encoding and source fixtures |
 | B | Frozen interfaces, fixture pack and build checks |
 | C | Independently verifiable recorder, editor and delivery slices |
-| D | Real capture and shared render paths |
+| D | Real capture with attended Windows 11 evidence and shared render paths |
 | E | End-to-end offline studio |
 | F | Independent privacy, endurance and usability evidence |
 | G | Reproducible local package |
