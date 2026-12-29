@@ -1,0 +1,44 @@
+# T003 — Active time mapping
+
+| Field | Value |
+| --- | --- |
+| ID | T003 |
+| Type / priority | Local engine slice / P0 |
+| Status | DRAFT |
+| Owner / reviewer | Unassigned / Unassigned |
+| Branch / worktree | ticket/T003 / ../bloom-T003 (planned) |
+| Parallel wave | C |
+| Prerequisites | Independent PASS and integration of [T002](T002_CONTRACT.md) |
+| Requirement | [NFR-003](../REQUIREMENTS.md) |
+| Spec references | [contract](../contract.md#time), [verification](../06_VERIFICATION.md) |
+
+## Goal and functional scope
+
+All tracks must use active session time across pauses and segment boundaries.
+
+## Independence and technical requirements
+
+Own `core/clock/`, this ticket and matching checks under `tests/T003/` if needed. Use frozen v1 data and contract doubles for peer modules. No peer implementation or shared wiring edits. Demonstrate this boundary in isolation. Coordinate any shared change through the [ticket process](00_TICKET_SYSTEM.md).
+
+Map performance-counter and endpoint positions with checked integer conversions. Track rate error and provide audio resampling ratios and tick windows.
+
+## Acceptance criteria
+
+- [ ] F1 maps the mark to 3 s and emits 180 video and 288000 audio ticks.
+- [ ] Preroll, paused intervals and discontinuities never become ordinary recorded samples.
+
+## Verification plan
+
+Run F1 plus a 6 h simulated clock with nonintegral chunk boundaries and a synthetic drifting endpoint. Compare to rational arithmetic.
+
+## Definition of done
+
+Both outcomes demonstrated, applicable regression checks or proof artifacts attached, limitations stated and independent PASS recorded with integration status. Preserve the [offline and privacy rules](../SECURITY.md).
+
+## Handoff and independent review
+
+- Baseline, candidate commit and changed paths — pending
+- Commands, inputs, expected and observed results — pending
+- Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
+- Risks, blockers and next action — pending assignment
+- Integrated revision and evidence link — pending
