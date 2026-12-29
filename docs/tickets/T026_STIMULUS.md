@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | ID / Type / Priority | T026 / Verification fixture / P0 |
-| Status | IN_REVIEW |
+| Status | DONE |
 | Owner / reviewer | Fixture builder / Independent fixture reviewer |
 | Branch / worktree | ticket/T026 / ../bloom-T026 |
 | Parallel wave | A |
@@ -21,9 +21,9 @@ Own `proof/fixture/` and its isolated fixture workflow. Emit bytes in Blood, ins
 
 ## Acceptance criteria
 
-- [ ] Identical consecutive runs, 270 wall ticks and 432,000 PCM samples, including explicit paused content and aligned flash and tone.
-- [ ] Damaged video, camera, paused audio, tone, tail and truncated records fail specific checks.
-- [ ] Native Windows and Linux runs pass without retaining test media.
+- [x] Identical consecutive runs, 270 wall ticks and 432,000 PCM samples, including explicit paused content and aligned flash and tone.
+- [x] Damaged video, camera, paused audio, tone, tail and truncated records fail specific checks.
+- [x] Native Windows and Linux runs pass without retaining test media.
 
 ## Verification plan
 
@@ -35,4 +35,4 @@ Both native checks, corruption controls and independent review pass. Record inte
 
 ## Handoff
 
-Baseline 52f9a70. Linux Blood 0.0.26 check and lint passed, with Zig 0.14.1 Clang backend and GCC link for this environment. The verifier passed repeatability and six negative controls. Windows results, exact candidate and reviewer verdict belong in the associated PR. Future integration uses this source after the hardware gate.
+Baseline 52f9a70. Linux Blood 0.0.26 check and lint passed, with Zig 0.14.1 Clang backend and GCC link for this environment. The verifier passed repeatability and six negative controls. [Windows Server 2025 x64](https://github.com/ThunderKhan/bloom/actions/runs/52455024377) at 7bd4d17 passed check, lint, native build, every sample and all six negative checks. Independent fixture review PASS on the same source tree. Hand totals and marker positions at active tick 90 and trimmed tick 60 verified independently. Integration via [PR #5](https://github.com/ThunderKhan/bloom/pull/5). Future integration uses this source after the hardware gate.

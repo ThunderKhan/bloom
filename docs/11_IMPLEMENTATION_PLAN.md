@@ -1,6 +1,6 @@
 # Delivery plan
 
-Each row links to a standalone issue. All are P0 within this proposal. Dependencies are the exact integration prerequisites, not every earlier wave. The two A proofs can start independently. A negative result blocks T002. Release work begins only when actual integrated evidence exists.
+Each row links to a standalone issue. All are P0 within this proposal. Dependencies are the exact integration prerequisites, not every earlier wave. Wave A has two platform proofs and a standalone synthetic stimulus. The stimulus was split out of fixture preparation so it can be verified without devices. A negative result blocks T002. Release work begins only when actual integrated evidence exists.
 
 | Wave | Exit |
 | --- | --- |
