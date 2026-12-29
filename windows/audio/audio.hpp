@@ -104,33 +104,35 @@ public:
 // in QPC microseconds and the active project offset, including prior groups.
 struct Origin { Us wall, active; };
 constexpr Us limit = INT64_MAX / 96000 - 1000000;
-constexpr Us first(Us us) { return (us * 48000 + 999999) / 1000000; }
+using Tick = int64_t; // WASAPI QPC units, 100 ns. 48000 / 10000000 = 3 / 625.
+constexpr int64_t first(Tick ticks) { return (ticks * 3 + 624) / 625; }
+constexpr Tick cutoff(Us stop) { return stop > limit ? INT64_MAX : stop * 10; }
 
 struct Stream {
     Format format{};
     std::vector<float> pending;
     UINT64 nextPosition{};
-    Us previous{}, duration{};
+    Tick previous{}, duration{};
     unsigned count{};
 
     template<class Sink>
-    Status render(Track track, Origin origin, Us until, Us stop, Sink& sink) {
-        Us span = until - previous;
-        if (span <= 0 || span > 300000 || std::abs(span * format.rate - Us(count) * 1000000)
-                         > Us(count) * 20000 + 2 * format.rate)
+    Status render(Track track, Origin origin, Tick until, Us stop, Sink& sink) {
+        Tick span = until - previous;
+        if (span <= 0 || span > 3000000 || std::abs(span * format.rate - Tick(count) * 10000000)
+                         > Tick(count) * 200000 + 2 * format.rate)
             return Status::discontinuity;
         duration = span;
-        Us begin = std::max(previous, origin.wall);
-        Us end = std::min(until, stop);
+        Tick begin = std::max(previous, origin.wall * 10);
+        Tick end = std::min(until, cutoff(stop));
         if (begin >= end) return Status::ok;
         // Restrict both interpolation taps to eligible samples.
-        auto source = [&](Us t) { return ((t - previous) * count + span - 1) / span; };
+        auto source = [&](Tick t) { return ((t - previous) * count + span - 1) / span; };
         Us low = source(begin), high = source(end) - 1;
         if (low > high) return Status::discontinuity;
-        Us base = origin.active + previous - origin.wall;
+        Tick base = (origin.active - origin.wall) * 10 + previous;
         Us last = first(base + end - previous);
         for (Us i = first(base + begin - previous); i < last; ++i) {
-            double x = double(i * 1000000 - base * 48000) * count / (48000.0 * span);
+            double x = double(i * 625 - base * 3) * count / (3.0 * span);
             x = std::clamp(x, double(low), double(high));
             Us a = Us(x), b = std::min(a + 1, high);
             int16_t pcm[2]{};
@@ -147,17 +149,17 @@ struct Stream {
     template<class Sink>
     Status accept(Track track, Origin origin, Packet p, Us stop, Sink& sink) {
         if (p.frames > format.rate / 4) return Status::overflow;
-        Us now = Us(p.qpc100ns / 10);
-        if (now > limit || p.position > UINT64_MAX - p.frames ||
+        if (p.qpc100ns > UINT64(limit * 10) || p.position > UINT64_MAX - p.frames ||
             (p.flags & AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR) ||
             (count && (p.position != nextPosition ||
                        (p.flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY))))
             return Status::discontinuity;
+        Tick now = Tick(p.qpc100ns);
         if (count) {
             Status result = render(track, origin, now, stop, sink);
             if (result != Status::ok) return result;
             duration = (duration * p.frames + count / 2) / count;
-        } else duration = (Us(p.frames) * 1000000 + format.rate / 2) / format.rate;
+        } else duration = (Tick(p.frames) * 10000000 + format.rate / 2) / format.rate;
         previous = now;
         count = p.frames;
         nextPosition = p.position + count;
@@ -218,7 +220,7 @@ public:
     template<class Sink>
     Status poll(Sink& sink, Us stop = INT64_MAX) {
         if (!live) return Status::invalid;
-        if (stop < origin.wall) return close(Status::invalid);
+        if (stop < origin.wall || (stop != INT64_MAX && stop > limit)) return close(Status::invalid);
         bool finishing = stop != INT64_MAX;
         for (unsigned i = 0; i < 2; ++i) {
             if (!selected[i]) continue;
@@ -234,8 +236,8 @@ public:
                 auto released = device.release(p.frames);
                 if (result != Status::ok) return close(result);
                 if (released != Status::ok) return close(released);
-            } while (finishing && s.previous < stop);
-            if (finishing && s.count && s.previous < stop) {
+            } while (finishing && s.previous < cutoff(stop));
+            if (finishing && s.count && s.previous < cutoff(stop)) {
                 Status result;
                 try { result = s.render(Track(i), origin, s.previous + s.duration, stop, sink); }
                 catch (...) { result = Status::overflow; }

@@ -89,7 +89,25 @@ int main() {
     Origin origin{21, 0};
     assert(mono.accept(Track::mic, origin, {reinterpret_cast<BYTE*>(pulse),441}, 5021, impulse) == Status::ok);
     // With the origin moved 21 us, the peak is just before index 159.
-    assert(mono.render(Track::mic, origin, 10000, 5021, impulse) == Status::ok && count == 240);
+    assert(mono.render(Track::mic, origin, 100000, 5021, impulse) == Status::ok && count == 240);
+
+    // Source starts at 0.9 us. Its second sample at 21.733 us must
+    // never contribute to the last eligible output tick before 21 us.
+    Stream fractional{{48000, 1, false}};
+    int16_t boundary[480]{};
+    boundary[1] = 32000;
+    int emitted = 0;
+    auto checkCut = [&](Track, Us index, const int16_t* pcm, unsigned) {
+        assert(index == 1 && pcm[0] == 0);
+        ++emitted;
+        return true;
+    };
+    Packet edge{reinterpret_cast<BYTE*>(boundary),480,0,0,9};
+    assert(fractional.accept(Track::mic, {}, edge, 21, checkCut) == Status::ok);
+    edge.position = 480;
+    edge.qpc100ns += 100000;
+    assert(fractional.accept(Track::mic, {}, edge, 21, checkCut) == Status::ok);
+    assert(emitted == 1);
 
     auto fault = [&](Status expected) {
         auto before = Fake::closes[1];
