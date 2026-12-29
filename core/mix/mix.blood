@@ -8,7 +8,6 @@ pub struct Track {
     muted: bool = false
 }
 
-@derive(Copy)
 pub struct Window {
     first: i64
     end_exclusive: i64
