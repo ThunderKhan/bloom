@@ -4,9 +4,9 @@
 | --- | --- |
 | ID | T004 |
 | Type / priority | Local engine slice / P0 |
-| Status | DRAFT |
-| Owner / reviewer | Unassigned / Unassigned |
-| Branch / worktree | ticket/T004 / ../bloom-T004 (planned) |
+| Status | IN_REVIEW |
+| Owner / reviewer | Session builder / Session reviewer |
+| Branch / worktree | ticket/T004 / isolated GitHub branch |
 | Parallel wave | C |
 | Prerequisites | Independent PASS and integration of [T002](T002_CONTRACT.md) |
 | Requirement | [FR-004](../REQUIREMENTS.md) |
@@ -37,8 +37,8 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — pending
-- Commands, inputs, expected and observed results — pending
-- Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — pending assignment
-- Integrated revision and evidence link — pending
+- Baseline 1c3603e5b00a401b2dd2bde1389aabe9dfdfa2b3. See the ticket PR for candidate SHA, CI and review.
+- Changed paths are this ticket and core/session. Run python shared/check.py from the root, then blood check, blood lint, blood test --engine vm and blood test --engine native from core/session.
+- Synthetic host doubles count opens, rollbacks, seals and drains. Expect one pause seal, two start checks and one shared stop drain for F1. Expect stale and invalid commands to preserve state.
+- Tests cover the session boundary only. Host IDs stand in for device and folder validation. Project time, event coordinates, edit history, storage and export work belong to peers. No device, file or media operations are performed.
+- Next action is independent review after both test engines pass. Integration pending.

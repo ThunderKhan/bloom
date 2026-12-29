@@ -1,0 +1,246 @@
+namespace bloom_session
+
+@derive(Copy, Eq)
+pub enum State { Idle, Arming, Recording, Paused, Finalizing, Review, Exporting }
+
+@derive(Copy, Eq)
+pub enum Scene { Screen, Camera, Bubble, Split }
+
+@derive(Copy, Eq)
+pub enum Fault {
+    Clear, InvalidState, Permission, Unsupported, DeviceLost, DiskLow,
+    Busy, InvalidProject, Stale, Overload, Encode
+}
+
+// Nonzero IDs denote the exact consented host selections, never defaults.
+@derive(Copy, Eq)
+pub struct Sources {
+    display: u64 = 0,
+    camera: u64 = 0,
+    mic: u64 = 0,
+    mix: u64 = 0,
+    clicks: bool = false
+}
+
+@derive(Copy, Eq)
+pub struct Token { id: u64 = 0, generation: u64 = 0 }
+
+@derive(Copy, Eq)
+pub enum Pending { Ready, Countdown, Starting, Pausing, Resuming, Stopping, Rendering }
+
+@derive(Copy, Eq)
+pub struct Session {
+    token: Token = Token {},
+    state: State = State.Idle,
+    pending: Pending = Pending.Ready,
+    selected: Sources = Sources {},
+    active: Sources = Sources {},
+    scene: Scene = Scene.Screen,
+    elapsed_us: i64 = 0,
+    sealed_us: i64 = 0,
+    dropped: u64 = 0,
+    revision: u64 = 0,
+    dirty: bool = false,
+    progress: u64 = 0,
+    fault: Fault = Fault.Clear
+}
+
+// Open, edit, save and export requests carry results from validation by
+// the project and edit modules. Time is active project time from the clock.
+pub enum Command {
+    Configure(Sources, Scene, bool), Start, Begin, Cancel,
+    Started(Sources), Denied, Tick(i64), Dropped, SceneChange(Scene), Mark,
+    Pause, Quiesced, Resume, Stop, Sealed(i64), Lock, GeometryChanged, Lost(Fault),
+    Open(i64, u64), Recover(i64, u64, bool), Edit(u64), Undo, Redo, Save,
+    Export(u64), Progress(u64), CancelExport, Exported, Close, Discard
+}
+
+// The serialized host executes each returned effect once, using the new
+// token for replies. CloseAll also cancels partial or pending opens.
+@derive(Copy, Eq)
+pub enum Reply {
+    Accepted, Refused(Fault), Countdown, CheckAndOpen, CloseAll, PauseAndSeal,
+    Drain, SharedStop, Empty, ConfirmStop, ConfirmDiscard, SalvageSummary,
+    ReleaseLock, Cue(i64), Anchor(i64), Render, CancelRender
+}
+
+priv fn reset(mut s: Session) {
+    let next = Token { id: s.token.id, generation: s.token.generation + 1 }
+    s = Session { token: next }
+}
+
+priv fn stop(mut s: Session, fault: Fault) -> Reply {
+    s.state = .Finalizing
+    s.pending = .Stopping
+    s.active = Sources {}
+    s.fault = fault
+    .Drain
+}
+
+priv fn rollback(mut s: Session, fault: Fault) -> Reply {
+    if s.state == .Arming {
+        reset(mut s)
+    } else {
+        s.token.generation += 1
+        s.pending = .Ready
+    }
+    s.fault = fault
+    .CloseAll
+}
+
+priv fn open_project(mut s: Session, duration: i64, revision: u64) -> Reply {
+    if duration <= 0 || revision == 0 { return .Refused(.InvalidProject) }
+    reset(mut s)
+    s.token.id += 1
+    s.state = .Review
+    s.elapsed_us = duration
+    s.sealed_us = duration
+    s.revision = revision
+    .Accepted
+}
+
+pub fn Session.accepts(s: Session, token: Token) -> bool {
+    token == s.token && s.state == .Recording && s.pending == .Ready
+}
+
+pub fn Session.send(mut s: Session, token: Token, command: Command) -> Reply {
+    if token != s.token { return .Refused(.Stale) }
+    let ready = s.pending == .Ready
+    let live = s.state == .Recording && ready
+    let opening = s.pending is .Starting | .Resuming
+    match command {
+        .Configure(inputs, scene, folder_ok) if s.state == .Idle => {
+            if inputs.display == 0 { return .Refused(.Permission) }
+            if !folder_ok { return .Refused(.InvalidProject) }
+            if inputs.camera == 0 && scene != .Screen { return .Refused(.Unsupported) }
+            s.selected = inputs
+            s.scene = scene
+            s.fault = .Clear
+            .Accepted
+        }
+        .Start if s.state == .Idle && s.selected.display != 0 => {
+            s.token.id += 1
+            s.token.generation += 1
+            s.state = .Arming
+            s.pending = .Countdown
+            .Countdown
+        }
+        .Begin if s.pending == .Countdown => {
+            s.pending = .Starting
+            .CheckAndOpen
+        }
+        .Cancel if s.state == .Arming => rollback(mut s, .Clear)
+        .Denied if opening => rollback(mut s, .Permission)
+        .Started(actual) if opening => {
+            if actual != s.selected { return rollback(mut s, .DeviceLost) }
+            s.active = actual
+            s.state = .Recording
+            s.pending = .Ready
+            s.fault = .Clear
+            .Accepted
+        }
+        .Tick(us) if live && us >= s.elapsed_us => {
+            s.elapsed_us = us
+            .Accepted
+        }
+        .Dropped if live => {
+            s.dropped += 1
+            .Accepted
+        }
+        .SceneChange(scene) if live => {
+            if s.active.camera == 0 && scene != .Screen { return .Refused(.Unsupported) }
+            s.scene = scene
+            .Cue(s.elapsed_us)
+        }
+        .Mark if live && s.scene != .Camera => .Anchor(s.elapsed_us)
+        .Pause if live => {
+            s.pending = .Pausing
+            .PauseAndSeal
+        }
+        .Quiesced if s.pending == .Pausing => {
+            s.sealed_us = s.elapsed_us
+            s.active = Sources {}
+            s.pending = .Ready
+            s.state = .Paused
+            .Accepted
+        }
+        .Resume if s.state == .Paused && ready => {
+            s.token.generation += 1
+            s.pending = .Resuming
+            .CheckAndOpen
+        }
+        .Stop if s.state == .Finalizing => .SharedStop
+        .Stop if live || s.state == .Paused => stop(mut s, .Clear)
+        .Lock | .GeometryChanged | .Lost(_) if s.state == .Arming || s.state == .Recording || s.state == .Paused => {
+            let reason = match command {
+                .Lost(f) => f
+                .Lock => Fault.Permission
+                _ => Fault.DeviceLost
+            }
+            if s.state == .Arming { return rollback(mut s, reason) }
+            stop(mut s, reason)
+        }
+        .Sealed(us) if s.state == .Finalizing && us >= s.sealed_us && us <= s.elapsed_us => {
+            if us == 0 {
+                let reason = s.fault
+                reset(mut s)
+                s.fault = reason
+                return .Empty
+            }
+            s.elapsed_us = us
+            s.sealed_us = us
+            s.selected = Sources {}
+            s.state = .Review
+            s.pending = .Ready
+            s.revision = 1
+            .Accepted
+        }
+        .Open(us, rev) if s.state == .Idle => open_project(mut s, us, rev)
+        .Recover(us, rev, confirmed) if s.state == .Idle => {
+            if !confirmed { return .SalvageSummary }
+            open_project(mut s, us, rev)
+        }
+        .Edit(base) if s.state == .Review => {
+            if base != s.revision { return .Refused(.Stale) }
+            s.dirty = true
+            .Accepted
+        }
+        .Undo | .Redo if s.state == .Review => {
+            s.dirty = true
+            .Accepted
+        }
+        .Save if s.state == .Review && s.dirty => {
+            s.revision += 1
+            s.dirty = false
+            .Accepted
+        }
+        .Export(rev) if s.state == .Review && !s.dirty => {
+            if rev != s.revision { return .Refused(.Stale) }
+            s.token.generation += 1
+            s.state = .Exporting
+            s.pending = .Rendering
+            .Render
+        }
+        .Progress(value) if s.state == .Exporting && value >= s.progress && value <= 100 => {
+            s.progress = value
+            .Accepted
+        }
+        .CancelExport | .Exported if s.state == .Exporting => {
+            s.state = .Review
+            s.pending = .Ready
+            s.progress = 0
+            if command is .CancelExport { .CancelRender } else { .Accepted }
+        }
+        .Close if live || s.state == .Paused => .ConfirmStop
+        .Close if s.dirty => .ConfirmDiscard
+        .Close if s.state is .Idle | .Review => {
+            reset(mut s)
+            .ReleaseLock
+        }
+        .Discard if s.state == .Review && s.dirty => {
+            reset(mut s)
+            .ReleaseLock
+        }
+        _ => .Refused(.InvalidState)
+    }
+}
