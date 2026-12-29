@@ -1,0 +1,6 @@
+Package {
+    name: "bloom_edits"
+    src: "src"
+    caps: []
+    ffi: Ffi { symbols: ["edit_cursor", "edit_publish", "edit_trim", "edit_cue", "edit_gain"] }
+}
