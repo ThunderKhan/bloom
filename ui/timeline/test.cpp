@@ -152,7 +152,59 @@ int main() {
     assert(peer.v.draft.scenes[1].layout == Layout::Screen && peer.at == 2500000);
     assert(peer.v.draft.scenes[0] == peer.disk.scenes[0]);
     assert(p.canClose([]{return IDNO;}) && peer.disk != peer.v.draft);
+    assert(DestroyWindow(win));
+
+    // Open on the cut and inside its interval. The first edit belongs to the split.
+    for (Time start : {2000000, 2500000}) {
+        Fake trimmed;
+        trimmed.v.draft.in = start;
+        auto opening = trimmed.v.draft.scenes.front();
+        Panel panel(trimmed, trimmed.v);
+        win = panel.create(owner);
+        assert(trimmed.at == start && get(T_MARK) == L"Split 2000000 - 6000000 us");
+        choose(T_LAYOUT, int(Layout::Screen));
+        click(T_SAVE);
+        assert(trimmed.at == start && trimmed.v.revision == 2);
+        assert(trimmed.disk.scenes[0] == opening);
+        assert(trimmed.disk.scenes[1].id == 2 && trimmed.disk.scenes[1].layout == Layout::Screen);
+    }
+    {
+        Fake clicks;
+        clicks.v.draft.zooms = {{5,1600000,.2,.2,false}, {3,3000000,.5,.5,true},
+                                {4,4500000,.8,.8,false}};
+        const auto original = clicks.v.draft.zooms;
+        Panel panel(clicks, clicks.v);
+        win = panel.create(owner);
+        choose(T_MARK,3);
+        auto& marks = clicks.v.draft.zooms;
+        set(T_AT,L"3500000"); click(T_APPLY);
+        assert(marks.size() == 2 && marks[0] == original[0]);
+        assert(marks[1].id == 3 && marks[1].us == 3500000 && marks[1].manual);
+        click(T_UNDO);
+        assert(marks == original && get(T_AT) == L"3000000");
+        set(T_AT,L"2500000"); click(T_APPLY);
+        assert(marks.size() == 2 && marks[1] == original[2]);
+        assert(marks[0].id == 3 && get(T_MARK) == L"Manual zoom 2500000 - 3900000 us");
+        click(T_UNDO);
+        assert(marks == original && get(T_AT) == L"3000000");
+        click(T_REDO);
+        assert(get(T_AT) == L"2500000" && marks[0].id == 3);
+        set(T_X,L"0.4"); click(T_SAVE);
+        assert(clicks.disk.zooms[0].x == .4 && clicks.disk.zooms[1] == original[2]);
+    }
+    {
+        Fake manual;
+        manual.v.draft.zooms.push_back({4,4500000,.8,.8,true});
+        Panel panel(manual, manual.v);
+        win = panel.create(owner);
+        choose(T_MARK,2);
+        set(T_AT,L"3500000"); click(T_APPLY);
+        assert(manual.sent.empty() && get(T_STATUS).starts_with(L"Keep zooms"));
+        set(T_AT,L"3100000"); click(T_APPLY);
+        assert(manual.sent.size() == 1 && manual.v.draft.zooms.size() == 2);
+        assert(manual.v.draft.zooms[0].us == 3100000 && manual.v.draft.zooms[1].us == 4500000);
+    }
     DestroyWindow(owner);
     OleUninitialize();
-    std::cout << "PASS F2 native controls, names, drag, history, save, validation and close\n";
+    std::cout << "PASS F2 native controls, names, drag, history, save, trim selection, zoom precedence and close\n";
 }

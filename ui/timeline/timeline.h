@@ -96,6 +96,27 @@ inline void validate(const Draft& d, Time sealed, bool camera) {
     }
 }
 
+// The frame at a cut belongs to the next scene, even when the cut is trimIn.
+inline size_t sceneAt(const Draft& draft, Time t) {
+    const auto& scenes = draft.scenes;
+    auto after = std::upper_bound(scenes.begin(), scenes.end(), t,
+        [](Time time, const Scene& scene) { return time < scene.us; });
+    return size_t(after - scenes.begin() - 1); // Validated first scene starts at zero.
+}
+
+inline void replaceZoom(std::vector<Zoom>& zooms, size_t index, Zoom moved, Time sealed) {
+    check(moved.us >= 0 && moved.us < sealed, L"Place the zoom within the recording.");
+    moved.manual = true;
+    zooms.erase(zooms.begin() + index);
+    // Both starts are nonnegative. Compare distances to avoid overflowing an endpoint.
+    std::erase_if(zooms, [&](const Zoom& other) {
+        return !other.manual && std::abs(other.us - moved.us) < 1400000;
+    });
+    auto next = std::lower_bound(zooms.begin(), zooms.end(), moved.us,
+        [](const Zoom& z, Time time) { return z.us < time; });
+    zooms.insert(next, moved); // validate rejects any overlapping manual neighbor.
+}
+
 class Panel {
     Host& host;
     View view;
@@ -221,15 +242,18 @@ class Panel {
               reply.revision == view.revision + (op == Op::Save) &&
               (op != Op::Save || !reply.dirty), L"Stale reply. Refresh the review.");
         // Follow the adjusted boundary, keeping a still-valid playhead within its interval.
-        if (zoom() && zi() < reply.draft.zooms.size()) {
-            auto& z = reply.draft.zooms[zi()];
-            if (play < z.us || play - z.us >= 1400000) play = z.us;
-        } else {
-            if (zoom()) {
-                marker = 0;
-                while (marker + 1 < reply.draft.scenes.size() &&
-                       reply.draft.scenes[marker+1].us <= play) ++marker;
+        if (zoom()) {
+            // Displacement and undo can shift indices. Follow the cue itself.
+            Id selected = view.draft.zooms[zi()].id;
+            const auto& zooms = reply.draft.zooms;
+            auto found = std::find_if(zooms.begin(), zooms.end(),
+                [selected](const Zoom& z) { return z.id == selected; });
+            if (found == zooms.end()) marker = sceneAt(reply.draft, play);
+            else {
+                marker = reply.draft.scenes.size() + size_t(found - zooms.begin());
+                if (play < found->us || play - found->us >= 1400000) play = found->us;
             }
+        } else {
             auto& scenes = reply.draft.scenes;
             if (play < scenes[marker].us ||
                 (marker+1 < scenes.size() && play >= scenes[marker+1].us))
@@ -251,10 +275,10 @@ class Panel {
             check(c.x >= 0 && c.x <= 1 && c.y >= 0 && c.y <= 1, L"Center must be in 0 to 1.");
         };
         if (zoom()) {
-            auto& z = d.zooms[zi()];
+            auto z = d.zooms[zi()];
             z.us = read<Time>(T_AT);
             coords(z);
-            if (z != view.draft.zooms[zi()]) z.manual = true;
+            if (z != d.zooms[zi()]) replaceZoom(d.zooms, zi(), z, view.sealed);
         } else {
             auto& s = d.scenes[marker];
             if (marker) s.us = read<Time>(T_AT);
@@ -334,11 +358,7 @@ class Panel {
                 Time begin = view.draft.zooms[zi()].us;
                 if (t >= begin && t - begin < 1400000) { seek(t); return; }
             }
-            // Half-open scene intervals. The frame at a cut belongs to the next scene.
-            auto& scenes = view.draft.scenes;
-            auto after = std::upper_bound(scenes.begin(), scenes.end(), t,
-                [](Time time, const Scene& scene) { return time < scene.us; });
-            size_t selected = size_t(after - scenes.begin() - 1);
+            size_t selected = sceneAt(view.draft, t);
             if (selected == marker) seek(t);
             else { marker = selected; play = t; fill(); }
         } else if (id == T_LEVEL) show(T_GAIN, double(pos)/100);
@@ -439,6 +459,7 @@ public:
         }
         for (auto& a : view.draft.audio) add(T_TRACK, a.mic ? L"Microphone" : L"Playback");
         play = view.draft.in;
+        marker = sceneAt(view.draft, play);
         fill();
         return win;
     }
