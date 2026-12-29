@@ -14,7 +14,7 @@ try {
     $vars = "$vs\VC\Auxiliary\Build\vcvarsall.bat"
     $settings = cmd.exe /d /c "call `"$vars`" x64 $sdk >nul && set"
     foreach ($line in $settings) {
-        if ($line -match '^(INCLUDE|LIB|LIBPATH|WindowsSdkDir|WindowsSDKVersion|VCToolsInstallDir)=(.*)$') {
+        if ($line -match '^(Path|INCLUDE|LIB|LIBPATH|WindowsSdkDir|WindowsSDKVersion|VCToolsInstallDir)=(.*)$') {
             Set-Item "Env:$($Matches[1])" $Matches[2]
         }
     }
@@ -34,7 +34,7 @@ try {
     & $blood check
     & $blood lint
     & $blood build bloom_edits --offline --emit cdylib --emit-header "$dir\abi.h" -o "$dir\abi.dll"
-    & clang++.exe -std=c++20 -Wall -Wextra "-I$dir" test.cpp "$dir\abi.lib" -o "$dir\host.exe"
+    & cl.exe /nologo /std:c++20 /EHsc /W4 "/I$dir" test.cpp "$dir\abi.lib" "/Fo$dir\test.obj" "/Fe$dir\host.exe"
     & "$dir\host.exe"
 } finally {
     Pop-Location

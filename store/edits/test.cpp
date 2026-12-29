@@ -26,7 +26,15 @@ static void exercise(Path dir) {
     };
     Editor editor(p, files.read(), events);
     auto original = editor.current();
-    assert(!files.read() && original->trimOut == 6000000);
+    assert(editor.base() == 1 && !files.read() && original->trimOut == 6000000);
+    auto local = p;
+    local.id = "a29a1861-34cc-4ee2-813f-9aadc716503e";
+    auto encoded = encode({1, 2, local.id, *original});
+    assert(decode(local, encoded).projectId == local.id);
+    refuses(Fault::InvalidProject, [&]{ decode(p, encoded); });
+    std::filesystem::create_hard_link(dir / L"screen.mp4", dir / L"edit.json");
+    refuses(Fault::InvalidProject, [&]{ files.read(); });
+    std::filesystem::remove(dir / L"edit.json");
     Draft d = *original;
     d.trimIn = 1000000;
     d.trimOut = 5000000;
