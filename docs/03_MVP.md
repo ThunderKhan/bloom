@@ -1,6 +1,6 @@
 # Scope and milestones
 
-**A — feasibility.** One Windows 11 x64 development target, local NTFS volume, one SDR display, keyboard and mouse. Prove Blood interoperability and the actual capture to disk path. A failure narrows the proposal for owner review before dependent work.
+**A — feasibility.** One Windows 11 x64 development target, local NTFS volume, one SDR display, keyboard and mouse. Prove Blood interoperability and synthetic encoding to disk. Verify the actual capture path during T018. A failure narrows the proposal for owner review before dependent work.
 
 **B — internal recorder.** Pick one entire display. Optional one camera, one microphone and one playback endpoint. Test independent capture, pause, stop, crash recovery and a timed scene log. This is a local engineering milestone. An unedited raw folder is unsafe to share.
 

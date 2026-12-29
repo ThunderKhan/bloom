@@ -5,7 +5,7 @@ FR indicates user-visible functionality. NFR includes platform, reliability, pri
 | ID | Normative outcome | Owner ticket | Details |
 | --- | --- | --- | --- |
 | NFR-000 | A pinned Blood build must exchange typed actions with a Windows host and release borrowed resources. | [T000](tickets/T000_ABI.md) | [10_ARCHITECTURE_DECISION](10_ARCHITECTURE_DECISION.md#decision-gates) |
-| NFR-001 | The proposed OS stack must sustain independently decodable aligned chunks on a named baseline. | [T001](tickets/T001_MEDIA.md) | [10_ARCHITECTURE_DECISION](10_ARCHITECTURE_DECISION.md#decision-gates) |
+| NFR-001 | The native stack must sustain independently decodable synthetic chunks. Physical confirmation belongs to T018. | [T001](tickets/T001_MEDIA.md) | [10_ARCHITECTURE_DECISION](10_ARCHITECTURE_DECISION.md#decision-gates) |
 | NFR-026 | Reproducible synthetic input must expose leaked pause content and a synchronized marker. | [T026](tickets/T026_STIMULUS.md) | [Verification](06_VERIFICATION.md) |
 | NFR-002 | Owners must reproduce one versioned interface and fixture pack before branching. | [T002](tickets/T002_CONTRACT.md) | [contract](contract.md#commands) |
 | NFR-003 | All tracks must use active session time across pauses and segment boundaries. | [T003](tickets/T003_CLOCK.md) | [contract](contract.md#time) |

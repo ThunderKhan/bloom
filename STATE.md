@@ -1,6 +1,6 @@
 # Bloom development state
 
-[Foundation PR](https://github.com/ThunderKhan/bloom/pull/1) merged at 1dcc2346e06e1c9516efc79044800c31631e8738. Wave A feasibility only. No application or installer. [T000](https://github.com/ThunderKhan/bloom/pull/2) covers only the Windows x64 ABI. Windows 11 desktop certification remains outstanding. [T001](https://github.com/ThunderKhan/bloom/pull/3) requires attended Windows 11 source and timing evidence before T002 can start. See the [index](docs/01_INDEX.md).
+[Foundation PR](https://github.com/ThunderKhan/bloom/pull/1) merged at 1dcc2346e06e1c9516efc79044800c31631e8738. Shared contract and isolated core work. No application or installer. [T000](https://github.com/ThunderKhan/bloom/pull/2) covers only the Windows x64 ABI. Windows 11 desktop certification remains outstanding. [T001](https://github.com/ThunderKhan/bloom/pull/3) passed the synthetic gate. The owner deferred physical verification to T018. No real-device pass has been recorded. See the [index](docs/01_INDEX.md).
 
 Trace source d1f303376587315f7f5e95c31d3fb66ea7a13cae. Expected .agents Git tree 3d3ef0ac35cb4d0e0804765c8869a7c1f007155d with 1,366 tracked files. Verify with git rev-parse HEAD:.agents and git ls-files .agents. Keep upstream internal references unchanged.
 
@@ -9,9 +9,9 @@ Only the integration coordinator edits this ledger. Assignment, evidence, blocke
 | Ticket | Status | Owner | Reviewer | Worktree | Evidence | Integration |
 | --- | --- | --- | --- | --- | --- | --- |
 | [T000](docs/tickets/T000_ABI.md) | DONE | ABI builder | ABI reviewer | ticket/T000 | [two Windows jobs](https://github.com/ThunderKhan/bloom/actions/runs/52452882308) | PR #2 ea13969 |
-| [T001](docs/tickets/T001_MEDIA.md) | BLOCKED | Media builder | Media reviewer | ticket/T001 | [Synthetic Windows control](https://github.com/ThunderKhan/bloom/actions/runs/52453811288), physical evidence missing | PR #3 draft |
+| [T001](docs/tickets/T001_MEDIA.md) | DONE | Media builder | Media reviewer | ticket/T001 | [Synthetic Windows control](https://github.com/ThunderKhan/bloom/actions/runs/52455019163), physical evidence missing | PR #3 b8a72b3, physical follow-up T018 |
 | [T026](docs/tickets/T026_STIMULUS.md) | DONE | Fixture builder | Fixture reviewer | ticket/T026 | [Windows stimulus](https://github.com/ThunderKhan/bloom/actions/runs/52455024377), Linux and fresh review passed | [PR #5](https://github.com/ThunderKhan/bloom/pull/5) |
-| [T002](docs/tickets/T002_CONTRACT.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T002](docs/tickets/T002_CONTRACT.md) | IN_REVIEW | Contract builder | Contract reviewer | ticket/T002 | [Contract checks](shared/README.md) | See ticket PR |
 | [T003](docs/tickets/T003_CLOCK.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
 | [T004](docs/tickets/T004_SESSION.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
 | [T005](docs/tickets/T005_DISPLAY.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
