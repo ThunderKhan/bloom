@@ -55,13 +55,15 @@ test "F1 pause seals once, resume revalidates and duplicate stop shares one drai
     record(mut d)
     let old = d.session.token
     assert d.session.accepts(old)
+    assert d.session.accepts_click(old)
     assert d.run(.Tick(2000000)) == .Accepted
     assert d.run(.Pause) == .PauseAndSeal
     assert !d.session.accepts(old)
+    assert !d.session.accepts_click(old)
     assert d.run(.Pause) == .Refused(.InvalidState)
     assert d.run(.Quiesced) == .Accepted
     assert d.seals == 1 && d.session.sealed_us == 2000000
-    let paused = d.session
+    let paused = d.session.clone()
     assert d.run(.Tick(5000000)) == .Refused(.InvalidState)
     assert d.run(.Mark) == .Refused(.InvalidState)
     assert d.session == paused
@@ -72,6 +74,7 @@ test "F1 pause seals once, resume revalidates and duplicate stop shares one drai
     assert d.run(.Tick(3000000)) == .Accepted
     assert d.run(.Mark) == .Anchor(3000000)
     assert d.run(.SceneChange(.Camera)) == .Cue(3000000)
+    assert !d.session.accepts_click(d.session.token)
     assert d.run(.Mark) == .Refused(.InvalidState)
     assert d.run(.Tick(6000000)) == .Accepted
     assert d.run(.Close) == .ConfirmStop
@@ -134,7 +137,7 @@ test "lock, geometry change and loss close devices and reject late work" {
         record(mut d)
         assert d.run(.Tick(10)) == .Accepted
         assert d.run(event) == .Drain
-        let before = d.session
+        let before = d.session.clone()
         assert d.run(.Resume) == .Refused(.InvalidState)
         assert d.run(.Tick(11)) == .Refused(.InvalidState)
         assert d.run(.Started(selection())) == .Refused(.InvalidState)
@@ -171,4 +174,42 @@ test "validated recovery, revision, save, export cancellation and lock release" 
     assert d.run(.Edit(4)) == .Accepted
     assert d.run(.Discard) == .ReleaseLock
     assert d.run(.Close) == .ReleaseLock
+}
+
+test "stop wins during pending pause or resume" {
+    for resume in [false, true] {
+        let d = Fake {}
+        record(mut d)
+        assert d.run(.Tick(300)) == .Accepted
+        assert d.run(.Pause) == .PauseAndSeal
+        if resume {
+            assert d.run(.Quiesced) == .Accepted
+            assert d.run(.Resume) == .CheckAndOpen
+        }
+        assert d.run(.Stop) == .Drain
+        assert d.run(.Quiesced) == .Refused(.InvalidState)
+        assert d.run(.Started(selection())) == .Refused(.InvalidState)
+        assert d.run(.Stop) == .SharedStop
+        assert d.run(.Sealed(300)) == .Accepted
+        assert d.drains == 1 && d.seals == 1 && d.opened == Sources {}
+    }
+}
+
+test "new selection invalidates queued starts and stale commands make no writes" {
+    let d = Fake {}
+    let screen = Sources { display: 1 }
+    assert d.run(.Configure(screen, .Screen, true)) == .Accepted
+    let first = d.session.token
+    assert d.run(.Configure(selection(), .Camera, true)) == .Accepted
+    let selected = d.session.clone()
+    assert d.session.send(first, .Start) == .Refused(.Stale)
+    assert d.session == selected && d.opened == Sources {}
+    assert d.run(.Start) == .Countdown
+    assert d.run(.Lock) == .CloseAll
+    assert d.session.state == .Idle && d.session.selected == Sources {}
+    assert d.run(.Open(12, 18446744073709551615)) == .Accepted
+    assert d.run(.Edit(18446744073709551615)) == .Accepted
+    let before = d.session.clone()
+    assert d.run(.Save) == .Refused(.InvalidProject)
+    assert d.session == before
 }

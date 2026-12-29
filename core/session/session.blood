@@ -28,7 +28,7 @@ pub struct Token { id: u64 = 0, generation: u64 = 0 }
 @derive(Copy, Eq)
 pub enum Pending { Ready, Countdown, Starting, Pausing, Resuming, Stopping, Rendering }
 
-@derive(Copy, Eq)
+@derive(Eq)
 pub struct Session {
     token: Token = Token {},
     state: State = State.Idle,
@@ -47,6 +47,7 @@ pub struct Session {
 
 // Open, edit, save and export requests carry results from validation by
 // the project and edit modules. Time is active project time from the clock.
+@derive(Copy)
 pub enum Command {
     Configure(Sources, Scene, bool), Start, Begin, Cancel,
     Started(Sources), Denied, Tick(i64), Dropped, SceneChange(Scene), Mark,
@@ -103,6 +104,11 @@ pub fn Session.accepts(s: Session, token: Token) -> bool {
     token == s.token && s.state == .Recording && s.pending == .Ready
 }
 
+// Coordinates and window hit testing are validated by the input adapter.
+pub fn Session.accepts_click(s: Session, token: Token) -> bool {
+    s.accepts(token) && s.active.clicks && s.scene != .Camera
+}
+
 pub fn Session.send(mut s: Session, token: Token, command: Command) -> Reply {
     if token != s.token { return .Refused(.Stale) }
     let ready = s.pending == .Ready
@@ -113,6 +119,7 @@ pub fn Session.send(mut s: Session, token: Token, command: Command) -> Reply {
             if inputs.display == 0 { return .Refused(.Permission) }
             if !folder_ok { return .Refused(.InvalidProject) }
             if inputs.camera == 0 && scene != .Screen { return .Refused(.Unsupported) }
+            s.token.generation += 1
             s.selected = inputs
             s.scene = scene
             s.fault = .Clear
@@ -170,7 +177,9 @@ pub fn Session.send(mut s: Session, token: Token, command: Command) -> Reply {
             .CheckAndOpen
         }
         .Stop if s.state == .Finalizing => .SharedStop
-        .Stop if live || s.state == .Paused => stop(mut s, .Clear)
+        // Drain joins any in-flight pause seal and cancels a pending
+        // resume. Quiesced and Started can no longer complete either one.
+        .Stop if s.state == .Recording || s.state == .Paused => stop(mut s, .Clear)
         .Lock | .GeometryChanged | .Lost(_) if s.state == .Arming || s.state == .Recording || s.state == .Paused => {
             let reason = match command {
                 .Lost(f) => f
@@ -210,6 +219,7 @@ pub fn Session.send(mut s: Session, token: Token, command: Command) -> Reply {
             .Accepted
         }
         .Save if s.state == .Review && s.dirty => {
+            if s.revision == 18446744073709551615 { return .Refused(.InvalidProject) }
             s.revision += 1
             s.dirty = false
             .Accepted
@@ -231,7 +241,7 @@ pub fn Session.send(mut s: Session, token: Token, command: Command) -> Reply {
             s.progress = 0
             if command is .CancelExport { .CancelRender } else { .Accepted }
         }
-        .Close if live || s.state == .Paused => .ConfirmStop
+        .Close if s.state == .Recording || s.state == .Paused => .ConfirmStop
         .Close if s.dirty => .ConfirmDiscard
         .Close if s.state is .Idle | .Review => {
             reset(mut s)
