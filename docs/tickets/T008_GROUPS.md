@@ -4,7 +4,7 @@
 | --- | --- |
 | ID | T008 |
 | Type / priority | Local engine slice / P0 |
-| Status | IN_REVIEW |
+| Status | DONE |
 | Owner / reviewer | Groups builder / Groups reviewer |
 | Branch / worktree | ticket/T008 / GitHub branch |
 | Parallel wave | C |
@@ -24,8 +24,8 @@ Coordinate native encoders, WAV writers and ordered event chunks. Enforce lock, 
 
 ## Acceptance criteria
 
-- [ ] Five-second cadence and shortened pause groups decode independently with exact inventory.
-- [ ] Failing any writer or reserve check stops before publishing an incomplete row.
+- [x] Five-second cadence and shortened pause groups decode independently with exact inventory.
+- [x] Failing any writer or reserve check stops before publishing an incomplete row.
 
 ## Verification plan
 
@@ -37,7 +37,6 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline 26a8118. Candidate and check results on the ticket/T008 PR. Changes cover store/groups, this ticket and the delegated groups workflow.
-- Run the commands from .github/workflows/groups.yml on Windows x64 in a disposable checkout. Expect native boundary faults and independent FFmpeg and WAV readback to pass with synthetic inputs.
-- The writer accepts preformatted NV12, PCM16 and ordered events on one worker. The caller requests cadence, pause or stop at global tick boundaries. A missing video tick preserves the prior prefix and reports NoVideoTick.
-- No device, performance, physical durability or integrated recovery claim. Independent review and integration pending.
+Independent PASS on 031e3e8ce5ae8bb5dc1fd848da008fd35d820519 from baseline 26a8118. Integrated via [PR #19](https://github.com/ThunderKhan/bloom/pull/19) 45dde7c. [Windows checks](https://github.com/ThunderKhan/bloom/actions/runs/52547153109) and shared gates passed. Independent media decoding and 25 injected failures passed. The writer expects normalized NV12 frames and PCM16. Repeat cold-start single-frame tests and verify throughput on physical hardware at T018 and T022.
+
+Run the [group workflow](../../.github/workflows/groups.yml) on Windows with generated inputs only.
