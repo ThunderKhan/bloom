@@ -1,6 +1,6 @@
 # Local execution and installation
 
-**Current checkout:** documentation and portable engineering references only. There is no executable or application build command. Read [state](../STATE.md) before starting. These are acceptance instructions for the planned distribution.
+**Current checkout:** Core modules and feasibility probes are available. Follow the [offline test guide](../shared/README.md) to run the checks. There is no desktop application build yet. Read [state](../STATE.md) before starting. These are acceptance instructions for the planned distribution.
 
 ## End user
 

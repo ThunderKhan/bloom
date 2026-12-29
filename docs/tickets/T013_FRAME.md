@@ -4,7 +4,7 @@
 | --- | --- |
 | ID | T013 |
 | Type / priority | Local engine slice / P0 |
-| Status | IN_REVIEW |
+| Status | DONE |
 | Owner / reviewer | Frame builder / independent Frame reviewer |
 | Branch / worktree | ticket/T013 / ../bloom-T013 |
 | Parallel wave | C |
@@ -24,8 +24,8 @@ Compute half-open trim mapping, pane fit, circular crop, cue fades, focus envelo
 
 ## Acceptance criteria
 
-- [ ] F2 matches the specified times and camera patch disappears in screen-only mode.
-- [ ] Corner marks cannot expose pixels beyond the source. Camera layouts require a track.
+- [x] F2 matches the specified times and camera patch disappears in screen-only mode.
+- [x] Corner marks cannot expose pixels beyond the source. Camera layouts require a track.
 
 ## Verification plan
 
@@ -37,8 +37,4 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline f8b1243b. See the ticket PR for candidate and changed paths.
-- Run the [offline checks](../../shared/README.md) with the local tests. Exact outcomes reside in the PR.
-- Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — pending assignment
-- Integrated revision and evidence link — pending
+Independent PASS on ded0dc72d990ee40e8f77d0ef506b2fa30906f5c. Integrated via [PR #9](https://github.com/ThunderKhan/bloom/pull/9) 486d2fb. [Windows checks](https://github.com/ThunderKhan/bloom/actions/runs/52492965992) used the [pinned verification steps](../../shared/README.md). Five tests per engine including trimming a coalesced live burst and manual replacement. Pixel verification remains in T019.

@@ -4,7 +4,7 @@
 | --- | --- |
 | ID | T002 |
 | Type / priority | Foundation / P0 |
-| Status | IN_REVIEW |
+| Status | DONE |
 | Owner / reviewer | Contract builder / Independent reviewer |
 | Branch / worktree | ticket/T002 / ../bloom-T002 |
 | Parallel wave | B |
@@ -24,8 +24,8 @@ Freeze ABI ownership, state and fault examples, storage shapes, UI intentions an
 
 ## Acceptance criteria
 
-- [ ] Clean Windows run validates F1, F2 and fixture doubles offline after tool acquisition.
-- [ ] Wrong version, stale event and intentionally broken fixture fail the right check.
+- [x] Clean Windows run validates F1, F2 and fixture doubles offline after tool acquisition.
+- [x] Wrong version, stale event and intentionally broken fixture fail the right check.
 
 ## Verification plan
 
@@ -37,8 +37,4 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline b8a72b3. See [shared checks](../../shared/README.md) and ticket PR for immutable head, logs and integration.
-- Commands, inputs, expected and observed results — pending
-- Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — pending assignment
-- Integrated revision and evidence link — pending
+Independent PASS on 7a1f5468fac41d777953d1c1e9715a48e0ee6616. Integrated via [PR #6](https://github.com/ThunderKhan/bloom/pull/6) 1c3603e. [Windows checks](https://github.com/ThunderKhan/bloom/actions/runs/52491882444) used the [pinned verification steps](../../shared/README.md). Contract examples, negative checks, late callbacks, ticket graph and native fixture passed. Physical validation moved to T018.

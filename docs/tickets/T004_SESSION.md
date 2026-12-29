@@ -4,7 +4,7 @@
 | --- | --- |
 | ID | T004 |
 | Type / priority | Local engine slice / P0 |
-| Status | IN_REVIEW |
+| Status | DONE |
 | Owner / reviewer | Session builder / Session reviewer |
 | Branch / worktree | ticket/T004 / isolated GitHub branch |
 | Parallel wave | C |
@@ -24,8 +24,8 @@ Implement acknowledged actions, per-take flags, rollback, stale-generation filte
 
 ## Acceptance criteria
 
-- [ ] Pause seals once, resume rechecks sources and Stop drains exactly once.
-- [ ] Duplicate Stop, denied arming, lock and late frames cannot restart capture or leave an open source.
+- [x] Pause seals once, resume rechecks sources and Stop drains exactly once.
+- [x] Duplicate Stop, denied arming, lock and late frames cannot restart capture or leave an open source.
 
 ## Verification plan
 
@@ -37,8 +37,4 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline 1c3603e5b00a401b2dd2bde1389aabe9dfdfa2b3. See the ticket PR for candidate SHA, CI and review.
-- Changed paths are this ticket and core/session. Run python shared/check.py from the root, then blood check, blood lint, blood test --engine vm and blood test --engine native from core/session.
-- Synthetic host doubles count opens, rollbacks, seals and drains. Expect one pause seal, two start checks and one shared stop drain for F1. Expect stale and invalid commands to preserve state.
-- Tests cover the session boundary only. Host IDs stand in for device and folder validation. Project time, event coordinates, edit history, storage and export work belong to peers. No device, file or media operations are performed.
-- Next action is independent review after both test engines pass. Integration pending.
+Independent PASS on 5812ec2e9e713c72da9d536ac2f981ac2fb1871c. Integrated via [PR #8](https://github.com/ThunderKhan/bloom/pull/8) 40e826c. [Windows checks](https://github.com/ThunderKhan/bloom/actions/runs/52493042174) used the [pinned verification steps](../../shared/README.md). Nine tests per engine including lost storage during finalization. Simulated sources only.

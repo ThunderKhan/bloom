@@ -4,7 +4,7 @@
 | --- | --- |
 | ID | T003 |
 | Type / priority | Local engine slice / P0 |
-| Status | IN_REVIEW |
+| Status | DONE |
 | Owner / reviewer | Clock builder / independent Clock reviewer |
 | Branch / worktree | ticket/T003 / ../bloom-T003 |
 | Parallel wave | C |
@@ -24,8 +24,8 @@ Map performance-counter and endpoint positions with checked integer conversions.
 
 ## Acceptance criteria
 
-- [ ] F1 maps the mark to 3 s and emits 180 video and 288000 audio ticks.
-- [ ] Preroll, paused intervals and discontinuities never become ordinary recorded samples.
+- [x] F1 maps the mark to 3 s and emits 180 video and 288000 audio ticks.
+- [x] Preroll, paused intervals and discontinuities never become ordinary recorded samples.
 
 ## Verification plan
 
@@ -37,8 +37,4 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline 1c3603e5. See the ticket PR for candidate and changed paths.
-- Run the [offline checks](../../shared/README.md) with the local tests. Exact outcomes reside in the PR.
-- Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — pending assignment
-- Integrated revision and evidence link — pending
+Independent PASS on f69f5162da87bbae94241604bcc7d45515ff9a07. Integrated via [PR #7](https://github.com/ThunderKhan/bloom/pull/7) f8b1243. [Windows checks](https://github.com/ThunderKhan/bloom/actions/runs/52492405973) used the [pinned verification steps](../../shared/README.md). Four tests per engine. F1, phase, drift and overflow verified with integer time. Device clock calibration remains open.

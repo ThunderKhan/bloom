@@ -1,6 +1,6 @@
 # Bloom specification index
 
-Approved documentation baseline. Start with the [state ledger](../STATE.md). Only isolated feasibility builds exist.
+Approved documentation baseline. Start with the [state ledger](../STATE.md). The first Blood modules are available for [isolated testing](../shared/README.md). Desktop integration is still ahead.
 
 | Decision or task | Read |
 | --- | --- |
