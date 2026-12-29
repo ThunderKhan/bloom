@@ -1,0 +1,99 @@
+namespace bloom_focus
+
+@derive(Copy)
+pub struct Display {
+    left_px: i64
+    top_px: i64
+    width_px: i64
+    height_px: i64
+    dpi: i64
+}
+
+@derive(Copy)
+pub struct Gate {
+    active: bool
+    screen_visible: bool
+    opted_in: bool = false
+    over_controls: bool = false
+}
+
+@derive(Copy)
+pub struct Cue {
+    id: i64
+    at_us: i64
+    x: f64
+    y: f64
+    manual: bool
+}
+
+priv fn valid(c: Cue) -> bool {
+    c.id > 0 && c.at_us >= 0 && c.x >= 0.0 && c.x <= 1.0 && c.y >= 0.0 && c.y <= 1.0
+}
+
+// Inputs use physical desktop coordinates. Never buffer rejected clicks.
+pub fn click(g: Gate, d: Display, id: i64, at_us: i64, x_px: i64, y_px: i64) -> Option<Cue> {
+    if !g.active || !g.screen_visible || !g.opted_in || g.over_controls { return .None }
+    if d.width_px <= 0 || d.height_px <= 0 || d.width_px > 1920 || d.height_px > 1080 {
+        return .None
+    }
+    if x_px < d.left_px || y_px < d.top_px { return .None }
+    let x = x_px.to_f64() - d.left_px.to_f64()
+    let y = y_px.to_f64() - d.top_px.to_f64()
+    if x >= d.width_px.to_f64() || y >= d.height_px.to_f64() { return .None }
+    let c = Cue { id, at_us, x: x / d.width_px.to_f64(), y: y / d.height_px.to_f64(), manual: false }
+    if !valid(c) { return .None }
+    .Some(c)
+}
+
+// Deliberate target positions are display-relative DIPs, independent of click consent.
+pub fn mark(g: Gate, d: Display, id: i64, at_us: i64, x_dip: f64, y_dip: f64) -> Option<Cue> {
+    if !g.active || !g.screen_visible || d.dpi <= 0 || d.width_px <= 0 || d.height_px <= 0 ||
+        d.width_px > 1920 || d.height_px > 1080 { return .None }
+    let scale = d.dpi.to_f64() / 96.0
+    let x = x_dip * scale / d.width_px.to_f64()
+    let y = y_dip * scale / d.height_px.to_f64()
+    let c = Cue { id, at_us, x, y, manual: true }
+    if !valid(c) || x >= 1.0 || y >= 1.0 { return .None }
+    .Some(c)
+}
+
+// IDs are increasing event sequence numbers, not wall times. The effective
+// edit list is authoritative after first save, including an empty list.
+pub fn resolve(opted_in: bool, events: [Cue], saved: Option<[Cue]>) -> Option<Vec<Cue>> {
+    let result: Vec<Cue> = []
+    if saved is .Some(edits) {
+        let prior: i64 = -1
+        for c in edits {
+            if !valid(c) || (!c.manual && !opted_in) ||
+                (prior >= 0 && c.at_us - prior < 1400000) { return .None }
+            result.push(c)
+            prior = c.at_us
+        }
+        return .Some(move result)
+    }
+    let last: i64 = -1
+    let previous: i64 = -1
+    let sequence: i64 = 0
+    let next: u64 = 0
+    for c in events {
+        if !valid(c) || c.at_us < previous || c.id <= sequence { return .None }
+        previous = c.at_us
+        sequence = c.id
+        if !c.manual {
+            if !opted_in { continue }
+            // Look ahead to the next manual target once per intervening run of clicks.
+            while next < events.len() && (!events[next].manual || events[next].id < c.id) {
+                next += 1
+            }
+            if next < events.len() && events[next].at_us >= c.at_us &&
+                events[next].at_us - c.at_us < 1400000 { continue }
+        }
+        if last >= 0 && c.at_us - last < 1400000 {
+            if c.manual { return .None }
+            continue
+        }
+        result.push(c)
+        last = c.at_us
+    }
+    .Some(move result)
+}

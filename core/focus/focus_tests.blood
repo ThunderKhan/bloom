@@ -1,0 +1,66 @@
+namespace bloom_focus
+
+priv fn display() -> Display {
+    Display { left_px: -1920, top_px: -120, width_px: 1920, height_px: 1080, dpi: 144 }
+}
+
+priv fn gate() -> Gate {
+    Gate { active: true, screen_visible: true, opted_in: true }
+}
+
+priv fn cue(id: i64, t: i64, manual: bool) -> Cue {
+    Cue { id, at_us: t, x: 0.5, y: 0.5, manual }
+}
+
+test "display origin and DPI" {
+    let .Some(c) = click(gate(), display(), 1, 0, -960, 420) else { assert false
+        return }
+    let no = Gate { active: true, screen_visible: true }
+    let .Some(m) = mark(no, display(), 2, 1, 640.0, 360.0) else { assert false
+        return }
+    assert m.manual && !c.manual && m.x == 0.5 && m.y == 0.5 && c.x == m.x && c.y == m.y
+    let other = Display { left_px: 0, top_px: 0, width_px: 1280, height_px: 720, dpi: 96 }
+    assert click(gate(), other, 1, 0, 0, 0) is .Some
+    assert click(gate(), display(), 1, 0, 0, 0) is .None
+    assert click(gate(), display(), 1, 0, -1, 960) is .None
+    assert mark(no, display(), 1, 0, 1280.0, 0.0) is .None
+}
+
+test "reject clicks before buffering" {
+    let g = gate()
+    g.opted_in = false
+    assert click(g, display(), 1, 0, -100, 0) is .None
+    g.opted_in = true
+    g.active = false
+    assert click(g, display(), 1, 0, -100, 0) is .None
+    g.active = true
+    g.screen_visible = false
+    assert click(g, display(), 1, 0, -100, 0) is .None
+    g.screen_visible = true
+    g.over_controls = true
+    assert click(g, display(), 1, 0, -100, 0) is .None
+}
+
+test "manual precedence and exact envelope boundary" {
+    let raw = [cue(1,0,false), cue(2,1,false), cue(3,900000,true), cue(4,2299999,false),
+        cue(5,2300000,false), cue(6,2300001,false)]
+    let .Some(list) = resolve(true, raw, .None) else { assert false
+        return }
+    assert list.len() == 2 && list[0].id == 3 && list[1].id == 5
+    let .Some(manual) = resolve(false, raw, .None) else { assert false
+        return }
+    assert manual.len() == 1 && manual[0].manual
+    assert resolve(true, [cue(1,0,true),cue(2,1399999,true)], .None) is .None
+}
+
+test "saved edits replace defaults even after removing all cues" {
+    let raw = [cue(1,0,false),cue(2,5,false)]
+    let .Some(first) = resolve(true, raw, .None) else { assert false
+        return }
+    assert first.len() == 1 && first[0].id == 1
+    let .Some(empty) = resolve(true, raw, .Some([])) else { assert false
+        return }
+    assert empty.len() == 0
+    assert resolve(false, raw, .Some([cue(1,0,false)])) is .None
+    assert resolve(true, [cue(1,2,true),cue(2,1,false)], .None) is .None
+}
