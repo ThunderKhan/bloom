@@ -90,6 +90,7 @@ class Panel {
     std::vector<Display> choices;
     Selection take;
     Token session{}, generation{};
+    Preferences preferred;
     bool lockedMotion, finished{}, cancelling{}, modal{};
     int fullHeight{}, offset{};
     static constexpr uint64_t reserve = 512ULL << 20;
@@ -140,6 +141,11 @@ class Panel {
         EnableWindow(item(CONFIRM), idle && index(DISPLAY) >= 0 && !take.display);
         EnableWindow(item(RECORD_TAKE), idle && ready());
         EnableWindow(item(IDCANCEL), !finished && !cancelling);
+        // A denied checkbox stays checked until explicitly disabled. Keep
+        // the reason visible even when other controls change the status.
+        SetDlgItemTextW(window, CAMERA, checked(CAMERA) && !take.camera ? L"Camera unavailable" : L"Camera");
+        SetDlgItemTextW(window, MIC, checked(MIC) && !take.mic ? L"Mic unavailable" : L"Microphone");
+        SetDlgItemTextW(window, MIX, checked(MIX) && !take.mix ? L"Mix unavailable" : L"Playback mix");
         SetDlgItemTextW(window, DESTINATION, folder.path.c_str());
         wstring capacity = !folder.id ? L"Choose a local folder." :
             !enough() ? L"Low disk space. Free space or choose another folder." :
@@ -155,11 +161,14 @@ class Panel {
         SetDlgItemTextW(window, SUMMARY, summary.c_str());
         meters();
     }
-    void closeInputs() {
+    void stopPreviews() {
         for (Token* t : {&take.camera, &take.mic, &take.mix}) {
             if (!session && *t) host.closePreview(*t);
             *t = 0;
         }
+    }
+    void closeInputs() {
+        stopPreviews();
         for (int id : {CAMERA, MIC, MIX, CLICKS, CONSENT}) check(id, false);
         take.clicks = false;
         layouts();
@@ -234,8 +243,11 @@ class Panel {
             if (chosen.id) folder = chosen;
             SetFocus(item(FOLDER));
         } else if (id == DELAY || id == MOTION) {
-            take.options = {delays[index(DELAY)], checked(MOTION)};
-            host.savePreferences(Preferences{take.options.seconds, !lockedMotion && take.options.reduced}.encode());
+            preferred.seconds = delays[index(DELAY)];
+            if (!lockedMotion) preferred.reduced = checked(MOTION);
+            take.options = preferred;
+            take.options.reduced |= lockedMotion;
+            host.savePreferences(preferred.encode());
         } else if (id == OPEN_PROJECT) {
             reset(L"Choose a project.");
             host.openProject(window);
@@ -243,7 +255,9 @@ class Panel {
         } else if (id == RECORD_TAKE && ready()) {
             take.folder = folder.id;
             auto confirmed = take;
-            closeInputs();
+            // Close devices before handoff, retaining the confirmed layout
+            // and source indicators for the duration of the countdown.
+            stopPreviews();
             session = host.begin(confirmed);
             if (!session) reset(L"Start denied. Check permissions and space, then choose again.");
             else {
@@ -354,8 +368,8 @@ class Panel {
     }
 public:
     Panel(Host& h, std::string preferences, bool osReduced)
-        : host(h), lockedMotion(osReduced) {
-        take.options = Preferences::decode(preferences);
+        : host(h), preferred(Preferences::decode(preferences)), lockedMotion(osReduced) {
+        take.options = preferred;
         take.options.reduced |= lockedMotion;
     }
     Panel(const Panel&) = delete;
@@ -366,7 +380,7 @@ public:
     }
     bool translate(MSG& msg) {
         bool handled = window && IsDialogMessageW(window, &msg);
-        if (window && msg.message == WM_KEYDOWN) ensureFocus();
+        if (window && (msg.message == WM_KEYDOWN || msg.message == WM_KEYUP)) ensureFocus();
         return handled;
     }
     void update(const Snapshot& s) {

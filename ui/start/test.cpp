@@ -7,12 +7,13 @@ using namespace bloom::start;
 
 struct Fake : Host {
     uint64_t free = 2000000000;
-    bool deny{}, mismatch{};
+    bool deny{}, mismatch{}, dismiss{}, refuseStart{};
     int frames{}, cancels{}, starts{}, previews{};
     Selection last{};
     std::string actions;
     std::vector<Display> pick(HWND) override {
         actions += 'P';
+        if (dismiss) return {};
         return {{42, 2, 1920, 1080}};
     }
     bool confirm(Token d) override {
@@ -37,6 +38,7 @@ struct Fake : Host {
         assert(!previews);
         last = s;
         actions += 'B';
+        if (refuseStart) return 0;
         return ++starts;
     }
     void cancel(Token id) override {
@@ -73,6 +75,16 @@ int main() {
     };
     auto click = [&](int id) { SendDlgItemMessageW(w, id, BM_CLICK, 0, 0); };
     auto recordable = [&] { return IsWindowEnabled(GetDlgItem(w, RECORD_TAKE)); };
+    auto label = [&](int id) {
+        wchar_t buffer[256]{};
+        GetDlgItemTextW(w, id, buffer, 256);
+        return wstring(buffer);
+    };
+    auto select = [](HWND owner, int id, int i) {
+        auto control = GetDlgItem(owner, id);
+        assert(SendMessageW(control, CB_SETCURSEL, i, 0) == i);
+        SendMessageW(owner, WM_COMMAND, MAKEWPARAM(id, CBN_SELCHANGE), LPARAM(control));
+    };
     assert(!recordable());
     choose();
     assert(GetFocus() == GetDlgItem(w, CAMERA));
@@ -85,6 +97,7 @@ int main() {
     assert(host.actions == "PCB" && s.display == 42 && s.folder == 17);
     assert(!s.camera && !s.mic && !s.mix && !s.clicks && s.options.seconds == 3);
     panel.update({1, 2, Phase::arming, 2});
+    assert(label(STATUS_TEXT).find(L"2 seconds") != wstring::npos);
     panel.update({1, 1, Phase::idle});
     panel.update({2, 3, Phase::idle});
     key(VK_ESCAPE);
@@ -92,6 +105,10 @@ int main() {
     assert(host.actions == "PCBX" && host.cancels == 1);
     panel.update({1, 3, Phase::idle});
     assert(!recordable());
+    host.dismiss = true;
+    space(PICK);
+    assert(!recordable() && GetFocus() == GetDlgItem(w, PICK));
+    host.dismiss = false;
     host.mismatch = true;
     choose();
     assert(!recordable());
@@ -104,6 +121,8 @@ int main() {
     click(MIC);
     click(CONSENT);
     assert(!host.previews && !recordable() && IsDlgButtonChecked(w, MIC));
+    click(FOLDER);
+    assert(label(MIC) == L"Mic unavailable");
     click(MIC);
     host.deny = false;
     host.free = (512ULL << 20) + 5999999;
@@ -122,13 +141,42 @@ int main() {
     click(MIC);
     click(MIX);
     click(CLICKS);
+    select(w, LAYOUT, 2);
     click(MOTION);
     click(CONSENT);
     click(RECORD_TAKE);
     assert(host.starts == 2 && !host.previews && s.camera && s.mic && s.mix && s.clicks);
     assert(s.groupBudget() == 10554000 && s.options.reduced);
-    panel.update({2, 1, Phase::idle, 0, L"Permission denied"});
+    panel.update({2, 1, Phase::arming, 3});
+    for (int id : {CAMERA, MIC, MIX, CLICKS, CONSENT})
+        assert(IsDlgButtonChecked(w, id) && !IsWindowEnabled(GetDlgItem(w, id)));
+    assert(s.scene == Scene::presenter && SendDlgItemMessageW(w, LAYOUT, CB_GETCURSEL, 0, 0) == 2);
+    assert(label(SUMMARY) == L"Display 2 (1920 x 1080) + camera + microphone + playback + clicks");
+    panel.update({2, 2, Phase::idle, 0, L"Permission denied"});
+    assert(label(STATUS_TEXT) == L"Permission denied");
     assert(!recordable() && !host.previews);
+    choose();
+    click(CAMERA);
+    click(CLICKS);
+    click(CONSENT);
+    click(RECORD_TAKE);
+    assert(host.starts == 3 && !host.previews);
+    key(VK_ESCAPE);
+    panel.update({3, 1, Phase::idle});
+    assert(host.cancels == 2 && !recordable());
+    for (int id : {CAMERA, MIC, MIX, CLICKS, CONSENT}) assert(!IsDlgButtonChecked(w, id));
+    choose();
+    host.refuseStart = true;
+    click(MIC);
+    click(CONSENT);
+    click(RECORD_TAKE);
+    assert(!host.previews && !recordable() && !IsDlgButtonChecked(w, MIC));
+    host.refuseStart = false;
+    choose();
+    click(CONSENT);
+    click(RECORD_TAKE);
+    panel.update({4, 1, Phase::recording});
+    assert(!IsWindow(w) && host.starts == 4 && host.cancels == 2);
     std::ifstream file("preferences.test", std::ios::binary);
     std::string bytes{std::istreambuf_iterator<char>(file), {}};
     assert(bytes == "{\"version\":1,\"reducedMotion\":true,\"countdownSeconds\":3}\n");
@@ -140,5 +188,14 @@ int main() {
     for (int id : {CAMERA, MIC, MIX, CLICKS, CONSENT})
         assert(!IsDlgButtonChecked(next, id));
     assert(!IsWindowEnabled(GetDlgItem(next, RECORD_TAKE)));
+    Panel locked(host, bytes, true);
+    HWND settings = locked.create();
+    assert(settings && !IsWindowEnabled(GetDlgItem(settings, MOTION)));
+    select(settings, DELAY, 2);
+    std::ifstream saved("preferences.test", std::ios::binary);
+    std::string updated{std::istreambuf_iterator<char>(saved), {}};
+    assert(updated == "{\"version\":1,\"reducedMotion\":true,\"countdownSeconds\":5}\n");
+    saved.close();
+    std::remove("preferences.test");
     puts("Start keyboard, consent, countdown, storage, denial and restart passed");
 }
