@@ -123,6 +123,8 @@ void run() {
     for (size_t n = 0; n < phases.size(); ++n) {
         std::cout << "Inject " << n << " " << phases[n] << std::endl;
         auto path = root / ("fail" + std::to_string(n) + ".bloom");
+        bool committed = phases[n] == "complete" || phases[n] == "marker-written" ||
+                         phases[n] == "marker-publish";
         size_t at = 0;
         {
             Take t(path,all,[&](const char* phase){
@@ -130,10 +132,10 @@ void run() {
                 if (at++ == n) throw Fault::DiskLow;
             });
             reject([&]{group(t,33000,Take::End::Stop); t.complete();},Fault::DiskLow);
-            assert(t.sealedUs() == (phases[n]=="complete" ? 33000 : 0));
+            assert(t.sealedUs() == (committed ? 33000 : 0));
             reject([&]{t.begin();},Fault::InvalidState);
         }
-        bool appended = phases[n]=="after-append" || phases[n]=="complete";
+        bool appended = phases[n]=="after-append" || committed;
         assert((fs::file_size(path / "commits.jsonl") != 0) == appended);
         assert(!fs::exists(path / "complete.json"));
     }

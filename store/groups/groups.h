@@ -259,8 +259,10 @@ public:
         {
             File file(tmp);
             file.write(std::format(R"({{"seq":{},"durationUs":{}}})", seq - 1, sealed));
+            point("marker-written");
             file.flush();
         }
+        point("marker-publish");
         publish(tmp, root / "complete.json");
         done = true;
     }); }
