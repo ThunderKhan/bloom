@@ -80,7 +80,7 @@ inline void validate(const Draft& d, Time sealed, bool camera) {
           L"Trim start must precede end within the recording.");
     Time last = -200000;
     for (auto& s : d.scenes) {
-        check(s.us >= last + 200000 && s.us < sealed,
+        check(s.us >= 0 && s.us < sealed && s.us - 200000 >= last,
               L"Keep scene changes in order, at least 200000 us apart.");
         check(camera || s.layout == Layout::Screen, L"No camera in this recording.");
         last = s.us;
@@ -88,7 +88,7 @@ inline void validate(const Draft& d, Time sealed, bool camera) {
     size_t i = 0;
     last = -1400000;
     for (auto& z : d.zooms) {
-        check(z.us >= last + 1400000 && z.us < sealed,
+        check(z.us >= 0 && z.us < sealed && z.us - 1400000 >= last,
               L"Keep zooms in order, at least 1400000 us apart.");
         while (i + 1 < d.scenes.size() && d.scenes[i+1].us <= z.us) ++i;
         check(d.scenes[i].layout != Layout::Presenter, L"Zoom needs a visible screen.");
@@ -103,7 +103,6 @@ class Panel {
     size_t marker{}, track{};
     Time play{};
     bool filling{}, pending{}, dragging{};
-    POINT offset{};
     static constexpr int range = 10000;
 
     HWND item(int id) const { return GetDlgItem(win, id); }
@@ -111,14 +110,19 @@ class Panel {
         return SendMessageW(item(id), msg, a, b);
     }
     void put(int id, const wstring& s) { SetDlgItemTextW(win, id, s.c_str()); }
-    void announce(const wchar_t* s) {
-        put(T_STATUS, s);
+    void announce(const wchar_t* s) noexcept {
+        wchar_t prior[256];
+        GetDlgItemTextW(win, T_STATUS, prior, 256);
+        if (lstrcmpW(prior, s) == 0) return;
+        SetDlgItemTextW(win, T_STATUS, s);
         NotifyWinEvent(EVENT_OBJECT_LIVEREGIONCHANGED, item(T_STATUS), OBJID_CLIENT, CHILDID_SELF);
     }
     template<class N> void show(int id, N value) {
         char buf[64];
         auto r = std::to_chars(buf, buf + sizeof buf, value);
-        put(id, wstring(buf, r.ptr));
+        wchar_t valueText[65]{};
+        std::copy(buf, r.ptr, valueText);
+        SetDlgItemTextW(win, id, valueText);
     }
     template<class N> N read(int id) {
         wchar_t wide[64];
@@ -145,6 +149,7 @@ class Panel {
         EnableWindow(item(T_AT), marker != 0);
         EnableWindow(item(T_LAYOUT), !zoom() && view.camera);
         EnableWindow(item(T_MARK), !pending);
+        EnableWindow(item(T_RULER), !pending);
         EnableWindow(item(T_TRACK), !pending && !view.draft.audio.empty());
         for (int id : {T_MUTE, T_GAIN, T_LEVEL}) EnableWindow(item(id), !view.draft.audio.empty());
         InvalidateRect(item(T_PAD), nullptr, TRUE);
@@ -215,6 +220,21 @@ class Panel {
         check(reply.session == view.session && reply.generation == view.generation &&
               reply.revision == view.revision + (op == Op::Save) &&
               (op != Op::Save || !reply.dirty), L"Stale reply. Refresh the review.");
+        // Follow the adjusted boundary, keeping a still-valid playhead within its interval.
+        if (zoom() && zi() < reply.draft.zooms.size()) {
+            auto& z = reply.draft.zooms[zi()];
+            if (play < z.us || play - z.us >= 1400000) play = z.us;
+        } else {
+            if (zoom()) {
+                marker = 0;
+                while (marker + 1 < reply.draft.scenes.size() &&
+                       reply.draft.scenes[marker+1].us <= play) ++marker;
+            }
+            auto& scenes = reply.draft.scenes;
+            if (play < scenes[marker].us ||
+                (marker+1 < scenes.size() && play >= scenes[marker+1].us))
+                play = scenes[marker].us;
+        }
         view = std::move(reply);
         fill();
         return true;
@@ -286,7 +306,7 @@ class Panel {
                 submit(Op::Edit, std::move(d));
             }
             break;
-        case T_APPLY: apply(); break;
+        case IDOK: case T_APPLY: apply(); break;
         case T_RESET: fill(); break;
         case T_UNDO: case T_REDO:
             if (pending) announce(L"Apply or reset the current fields first.");
@@ -304,9 +324,23 @@ class Panel {
                 // Find the tick containing this time, without accumulating rounded frame periods.
                 auto frame = play / 1000000 * 30 + ((play % 1000000 + 1)*30-1) / 1000000;
                 frame += code == TB_LINEUP ? -1 : 1;
-                t = frame / 30 * 1000000 + frame % 30 * 1000000 / 30;
+                auto whole = frame / 30 * 1000000;
+                auto part = frame % 30 * 1000000 / 30;
+                t = part >= view.sealed - whole ? view.sealed - 1 : whole + part;
             }
-            seek(t);
+            if (pending) return;
+            t = std::clamp<Time>(t, 0, view.sealed - 1);
+            if (zoom()) {
+                Time begin = view.draft.zooms[zi()].us;
+                if (t >= begin && t - begin < 1400000) { seek(t); return; }
+            }
+            // Half-open scene intervals. The frame at a cut belongs to the next scene.
+            auto& scenes = view.draft.scenes;
+            auto after = std::upper_bound(scenes.begin(), scenes.end(), t,
+                [](Time time, const Scene& scene) { return time < scene.us; });
+            size_t selected = size_t(after - scenes.begin() - 1);
+            if (selected == marker) seek(t);
+            else { marker = selected; play = t; fill(); }
         } else if (id == T_LEVEL) show(T_GAIN, double(pos)/100);
         else show(id == T_START ? T_IN : T_OUT, t);
     }
@@ -375,6 +409,10 @@ class Panel {
         auto p = reinterpret_cast<Panel*>(GetWindowLongPtrW(h, DWLP_USER));
         if (!p) return FALSE;
         try {
+            if (msg == WM_CLOSE) {
+                SendMessageW(GetAncestor(h, GA_ROOT), WM_CLOSE, 0, 0);
+                return TRUE;
+            }
             if (msg == WM_COMMAND) p->command(LOWORD(w), HIWORD(w));
             else if (msg == WM_HSCROLL && l) p->scroll(GetDlgCtrlID(HWND(l)), LOWORD(w));
             else if (msg == WM_NCDESTROY) p->win = nullptr;

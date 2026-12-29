@@ -40,7 +40,7 @@ struct Fake final : Host {
 
 static wstring name(HWND h) {
     IAccessible* object{};
-    assert(SUCCEEDED(AccessibleObjectFromWindow(h, OBJID_CLIENT, IID_IAccessible, (void**)&object)));
+    assert(SUCCEEDED(AccessibleObjectFromWindow(h, DWORD(OBJID_CLIENT), IID_IAccessible, (void**)&object)));
     VARIANT self{};
     self.vt = VT_I4;
     self.lVal = CHILDID_SELF;
@@ -79,6 +79,19 @@ int main() {
     assert(peer.at == 1000000);
     SendMessageW(win, WM_HSCROLL, TB_LINEDOWN, LPARAM(control(T_RULER)));
     assert(peer.at == 1033333);
+    auto slide = [&](int id, int value) {
+        SendMessageW(control(id), TBM_SETPOS, TRUE, value);
+        SendMessageW(win, WM_HSCROLL, TB_THUMBPOSITION, LPARAM(control(id)));
+    };
+    slide(T_RULER,5000);
+    assert(peer.at == 3000000 && get(T_MARK) == L"Split 2000000 - 6000000 us");
+    assert(!IsWindowEnabled(control(T_X)));
+    set(T_AT,L"199999");
+    click(T_APPLY);
+    assert(peer.sent.empty() && get(T_STATUS).starts_with(L"Keep scene"));
+    click(T_RESET);
+    slide(T_RULER,2500);
+    assert(peer.at == 1500000 && get(T_MARK) == L"Bubble 0 - 2000000 us");
     assert(!key(T_X,'Z'));
     set(T_X,L"0.25"); set(T_Y,L"0.5");
     click(T_APPLY);
@@ -126,6 +139,19 @@ int main() {
     assert(!p.canClose([]{return IDYES;}) && get(T_STATUS).starts_with(L"Stale"));
     peer.stale = false;
     assert(p.canClose([]{return IDYES;}) && !peer.v.dirty && peer.v.revision==3);
+    slide(T_START,2500);
+    slide(T_END,7500);
+    slide(T_LEVEL,150);
+    click(T_APPLY);
+    assert(peer.v.draft.in == 1500000 && peer.v.draft.out == 4500000);
+    assert(peer.v.draft.audio[0].gain == 1.5);
+    choose(T_MARK,1);
+    set(T_AT,L"2500000");
+    choose(T_LAYOUT,0);
+    click(T_APPLY);
+    assert(peer.v.draft.scenes[1].layout == Layout::Screen && peer.at == 2500000);
+    assert(peer.v.draft.scenes[0] == peer.disk.scenes[0]);
+    assert(p.canClose([]{return IDNO;}) && peer.disk != peer.v.draft);
     DestroyWindow(owner);
     OleUninitialize();
     std::cout << "PASS F2 native controls, names, drag, history, save, validation and close\n";
