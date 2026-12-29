@@ -1,0 +1,37 @@
+#include <windows.h>
+#include "ids.h"
+
+START_PANEL DIALOGEX 0, 0, 348, 405
+STYLE DS_SETFONT | WS_CAPTION | WS_SYSMENU | WS_VSCROLL | WS_MINIMIZEBOX
+CAPTION "Bloom"
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT "New recording", HEADING, 12, 8, 204, 20
+    PUSHBUTTON "Choose display...", PICK, 12, 34, 94, 22
+    LTEXT "Display number", -1, 114, 22, 132, 11
+    COMBOBOX DISPLAY, 114, 36, 132, 120, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON "Confirm", CONFIRM, 254, 34, 82, 22
+    LTEXT "The entire confirmed display will be recorded.", -1, 12, 61, 324, 13
+    AUTOCHECKBOX "Camera", CAMERA, 12, 78, 152, 21
+    AUTOCHECKBOX "Microphone", MIC, 12, 102, 102, 21
+    LTEXT "Off", MIC_LEVEL, 116, 107, 56, 14
+    AUTOCHECKBOX "Playback mix", MIX, 12, 126, 102, 21
+    LTEXT "Off", MIX_LEVEL, 116, 131, 56, 14
+    CONTROL "Camera preview", PREVIEW, "Static", SS_OWNERDRAW, 208, 76, 128, 72
+    LTEXT "Playback includes other apps on the selected output.", -1, 12, 152, 324, 14
+    AUTOCHECKBOX "Save click positions for zoom suggestions", CLICKS, 12, 166, 324, 21
+    LTEXT "Initial layout", -1, 12, 196, 78, 14
+    COMBOBOX LAYOUT, 94, 194, 242, 98, CBS_DROPDOWNLIST | WS_TABSTOP
+    PUSHBUTTON "Destination...", FOLDER, 12, 220, 78, 22
+    LTEXT "", DESTINATION, 94, 224, 242, 15, SS_PATHELLIPSIS | SS_NOPREFIX
+    LTEXT "", SPACE_LEFT, 12, 246, 324, 14
+    LTEXT "Countdown", -1, 12, 270, 78, 14
+    COMBOBOX DELAY, 94, 268, 90, 86, CBS_DROPDOWNLIST | WS_TABSTOP
+    AUTOCHECKBOX "Reduce motion", MOTION, 204, 265, 132, 21
+    AUTOCHECKBOX "I confirm this folder and inputs. Hidden video still records.", CONSENT, 12, 289, 324, 22
+    LTEXT "", SUMMARY, 12, 315, 324, 24
+    LTEXT "", STATUS_TEXT, 12, 340, 324, 24
+    PUSHBUTTON "Open project...", OPEN_PROJECT, 12, 370, 98, 24
+    DEFPUSHBUTTON "Record", RECORD_TAKE, 148, 370, 96, 24
+    PUSHBUTTON "Cancel", IDCANCEL, 252, 370, 84, 24
+END

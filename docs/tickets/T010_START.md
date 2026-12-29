@@ -4,9 +4,9 @@
 | --- | --- |
 | ID | T010 |
 | Type / priority | Frontend slice / P0 |
-| Status | DRAFT |
-| Owner / reviewer | Unassigned / Unassigned |
-| Branch / worktree | ticket/T010 / ../bloom-T010 (planned) |
+| Status | IN_REVIEW |
+| Owner / reviewer | Start builder / Start reviewer |
+| Branch / worktree | ticket/T010 / GitHub branch |
 | Parallel wave | C |
 | Prerequisites | Independent PASS and integration of [T002](T002_CONTRACT.md) |
 | Requirement | [FR-010](../REQUIREMENTS.md) |
@@ -37,8 +37,8 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — pending
-- Commands, inputs, expected and observed results — pending
+- Baseline, candidate commit and changed paths — 8944d80, see PR head. ui/start, this ticket and delegated .github/workflows/start.yml
+- Commands, inputs, expected and observed results — see Start panel Windows job on PR. Tests exercise native controls with synthetic host and disposable preferences.
 - Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — pending assignment
+- Risks, blockers and next action — Host wiring, physical consent, Narrator and scaling trials deferred. Review PR checks.
 - Integrated revision and evidence link — pending
