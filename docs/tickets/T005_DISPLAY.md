@@ -4,7 +4,7 @@
 | --- | --- |
 | ID | T005 |
 | Type / priority | Local engine slice / P0 |
-| Status | IN_REVIEW |
+| Status | DONE |
 | Owner / reviewer | Display builder / independent Display reviewer |
 | Branch / worktree | ticket/T005 / ../bloom-T005 |
 | Parallel wave | C |
@@ -24,8 +24,8 @@ Use the system picker, D3D pool, native pointer and bounded retention. Release l
 
 ## Acceptance criteria
 
-- [ ] A numbered test display supplies ordered timestamps with no pixels from a second display.
-- [ ] Picker cancellation, unsupported HDR or resolution and closed item produce distinct safe outcomes.
+- [x] A numbered test display supplies ordered timestamps with no pixels from a second display.
+- [x] Picker cancellation, unsupported HDR or resolution and closed item produce distinct safe outcomes.
 
 ## Verification plan
 
@@ -37,8 +37,6 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline 10c4e699. See the ticket PR for candidate and changed paths.
-- Run the [offline checks](../../shared/README.md) with the local tests. Exact outcomes reside in the PR.
-- Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — [Host integration](../../windows/display/README.md) and real device evidence remain for T018
-- Integrated revision and evidence link — pending
+Independent PASS on 2088d54a0c0fffea54815e0bd75f133418095b66 from baseline 10c4e69. Integrated via [PR #13](https://github.com/ThunderKhan/bloom/pull/13) ba9200e. [Synthetic display checks](https://github.com/ThunderKhan/bloom/actions/runs/52495280110) and shared gates passed. See [worker notes](../../windows/display/README.md).
+
+Two scripted sources supplied distinct frame corners and ordered timestamps. Cancellation, loss, color changes, resize, repeated timestamps and overload released borrowed frames. T018 must verify physical pairing, pointer visibility, actual isolation and device changes.

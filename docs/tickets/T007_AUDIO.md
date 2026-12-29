@@ -4,7 +4,7 @@
 | --- | --- |
 | ID | T007 |
 | Type / priority | Local engine slice / P0 |
-| Status | IN_REVIEW |
+| Status | DONE |
 | Owner / reviewer | Audio builder / Audio reviewer |
 | Branch / worktree | ticket/T007 / GitHub branch |
 | Parallel wave | C |
@@ -24,8 +24,8 @@ Open shared-mode endpoints independently. Map device positions, resample to 48 k
 
 ## Acceptance criteria
 
-- [ ] Distinct left and right tones survive the four enable combinations on the expected tracks.
-- [ ] Revocation and overflow stop explicitly. No stream starts for an unchecked endpoint.
+- [x] Distinct left and right tones survive the four enable combinations on the expected tracks.
+- [x] Revocation and overflow stop explicitly. No stream starts for an unchecked endpoint.
 
 ## Verification plan
 
@@ -37,6 +37,6 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Base 10c4e69956e72db4dcd665de4c71a5fc92586874. Candidate, Windows results and review tracked in the ticket/T007 PR.
-- See [audio checks](../../windows/audio/README.md) and delegated audio.yml. Synthetic inputs only.
-- Independent verdict and integration pending. Physical loopback and drift verification deferred to T018.
+Independent PASS on b01915f72885deea3a7af5cac7c495c0558dd674 from baseline 10c4e69. Integrated via [PR #14](https://github.com/ThunderKhan/bloom/pull/14) c5b4aba. [Synthetic audio checks](https://github.com/ThunderKhan/bloom/actions/runs/52544785325) and shared gates passed. See [worker notes](../../windows/audio/README.md).
+
+Synthetic F1 yielded 288000 frames per enabled track across all four combinations. The drift trace yielded 480048 frames. Permission, position, timestamp, overload and loss checks passed. T018 must verify live loopback, latency, resampling quality and driver behavior.
