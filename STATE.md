@@ -1,0 +1,36 @@
+# Bloom development state
+
+Foundation under review on docs from main at b55b65d6965ab419e8190aa8c5659bee36716dbb. No product implementation, tests, installer or platform evidence yet. The [index](docs/01_INDEX.md) is the reading map. After owner approval and merge, record the approved SHA, assign independent reviewers and start T000 and T001 on isolated branches. T002 waits for both affirmative decisions.
+
+Trace source d1f303376587315f7f5e95c31d3fb66ea7a13cae. Expected .agents Git tree 3d3ef0ac35cb4d0e0804765c8869a7c1f007155d with 1,366 tracked files. Verify with git rev-parse HEAD:.agents and git ls-files .agents. Keep upstream internal references unchanged.
+
+Only the integration coordinator edits this ledger. Assignment, evidence, blockers and each verified integration SHA belong here. Detailed handoffs live alongside the [tickets](docs/11_IMPLEMENTATION_PLAN.md).
+
+| Ticket | Status | Owner | Reviewer | Worktree | Evidence | Integration |
+| --- | --- | --- | --- | --- | --- | --- |
+| [T000](docs/tickets/T000_ABI.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T001](docs/tickets/T001_MEDIA.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T002](docs/tickets/T002_CONTRACT.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T003](docs/tickets/T003_CLOCK.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T004](docs/tickets/T004_SESSION.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T005](docs/tickets/T005_DISPLAY.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T006](docs/tickets/T006_CAMERA.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T007](docs/tickets/T007_AUDIO.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T008](docs/tickets/T008_GROUPS.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T009](docs/tickets/T009_EDITS.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T010](docs/tickets/T010_START.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T011](docs/tickets/T011_LIVE.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T012](docs/tickets/T012_FOCUS.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T013](docs/tickets/T013_FRAME.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T014](docs/tickets/T014_MIX.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T015](docs/tickets/T015_TIMELINE.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T016](docs/tickets/T016_EXPORT.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T017](docs/tickets/T017_RECOVER.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T018](docs/tickets/T018_RECORD.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T019](docs/tickets/T019_RENDER.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T020](docs/tickets/T020_STUDIO.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T021](docs/tickets/T021_PRIVACY.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T022](docs/tickets/T022_SOAK.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T023](docs/tickets/T023_USABILITY.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T024](docs/tickets/T024_PACKAGE.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T025](docs/tickets/T025_RELEASE.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |

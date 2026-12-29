@@ -1,0 +1,44 @@
+# T018 — Compose the recording path
+
+| Field | Value |
+| --- | --- |
+| ID | T018 |
+| Type / priority | Integration / P0 |
+| Status | DRAFT |
+| Owner / reviewer | Unassigned / Unassigned |
+| Branch / worktree | ticket/T018 / ../bloom-T018 (planned) |
+| Parallel wave | D |
+| Prerequisites | Independent PASS and integration of [T003](T003_CLOCK.md), [T004](T004_SESSION.md), [T005](T005_DISPLAY.md), [T006](T006_CAMERA.md), [T007](T007_AUDIO.md), [T008](T008_GROUPS.md), [T010](T010_START.md), [T011](T011_LIVE.md), [T012](T012_FOCUS.md) |
+| Requirement | [FR-018](../REQUIREMENTS.md) |
+| Spec references | [04_TRD](../04_TRD.md#local-backend), [verification](../06_VERIFICATION.md) |
+
+## Goal and functional scope
+
+A real offline desktop session must produce an editable synchronized take.
+
+## Independence and technical requirements
+
+Own `host/record/`, this ticket and matching checks under `tests/T018/` if needed. Use actual prerequisite modules. Substitute v1 fixtures only for interfaces outside this integration boundary. Coordinate any shared change through the [ticket process](00_TICKET_SYSTEM.md).
+
+Wire start and live surfaces to native inputs, time mapper, session, focus and group writers. Enforce queue policy, teardown and restoration of controls.
+
+## Acceptance criteria
+
+- [ ] A physical six-minute take includes every scene, one pause and confirmed independent sources.
+- [ ] Device loss, lock or sustained overload stops all capture and preserves sealed duration.
+
+## Verification plan
+
+Decode raw fixtures and real tracks. Inspect scene log against a known schedule, pixel exclusion, counters and device release.
+
+## Definition of done
+
+Both outcomes demonstrated, applicable regression checks or proof artifacts attached, limitations stated and independent PASS recorded with integration status. Preserve the [offline and privacy rules](../SECURITY.md).
+
+## Handoff and independent review
+
+- Baseline, candidate commit and changed paths — pending
+- Commands, inputs, expected and observed results — pending
+- Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
+- Risks, blockers and next action — pending assignment
+- Integrated revision and evidence link — pending
