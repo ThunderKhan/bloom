@@ -1,0 +1,62 @@
+namespace bloom_mix
+
+test "F2 global trim and mono duplication" {
+    let mic = Track { channels: 1, gain: 2.0 }
+    let .Some(w) = window(1000000, 5000000, mic, Track {}) else { assert false
+        return }
+    assert w.emit && w.first == 48000 && w.end_exclusive == 240000
+    let .Some(s) = mix(w, 48000, .Some(Sample { index: 48000, left: 0.25 }), .None) else { assert false
+        return }
+    assert s.left == 0.5 && s.right == 0.5 && !s.clipped
+    assert mix(w, 240000, .Some(Sample { index: 240000, left: 1.0 }), .None) is .None
+    assert mix(w, 47999, .Some(Sample { index: 47999, left: 1.0 }), .None) is .None
+}
+
+test "apply gains and sum before clipping" {
+    let stereo = Track { channels: 2, gain: 2.0 }
+    let .Some(w) = window(0, 1000, stereo, Track { channels: 2 }) else { assert false
+        return }
+    let a = Sample { index: 0, left: 0.75, right: -0.75 }
+    let .Some(s) = mix(w, 0, .Some(a), .Some(a)) else { assert false
+        return }
+    assert s.clipped && s.left == 1.0 && s.right == -1.0
+    let b = Sample { index: 0, left: -0.5, right: 1.0 }
+    let .Some(v) = mix(w, 0, .Some(a), .Some(b)) else { assert false
+        return }
+    assert !v.clipped && v.left == 1.0 && v.right == -0.5
+}
+
+test "mute omits track while zero gain retains silence" {
+    let off = Track { channels: 1, muted: true }
+    let .Some(w) = window(0, 1000, off, off) else { assert false
+        return }
+    assert !w.emit && mix(w, 0, .None, .None) is .None
+    let .Some(v) = window(0, 1000, off, Track { channels: 2, gain: 0.0 }) else { assert false
+        return }
+    let .Some(s) = mix(v, 0, .None, .Some(Sample { index: 0, left: 1.0 })) else { assert false
+        return }
+    assert v.emit && s.left == 0.0 && s.right == 0.0 && !s.clipped
+}
+
+test "fractional trims and missing or misaligned input" {
+    let mono = Track { channels: 1 }
+    let .Some(w) = window(21, 63, mono, Track {}) else { assert false
+        return }
+    assert w.first == 2 && w.end_exclusive == 4
+    assert mix(w, 2, .None, .None) is .None
+    assert mix(w, 2, .Some(Sample { index: 3, left: 0.5 }), .None) is .None
+    assert mix(w, 2, .Some(Sample { index: 2, left: -1.1 }), .None) is .None
+    let .Some(empty) = window(1, 20, mono, mono) else { assert false
+        return }
+    assert !empty.emit
+}
+
+test "invalid settings and long timeline" {
+    assert window(0, 0, Track {}, Track {}) is .None
+    assert window(-1, 20, Track {}, Track {}) is .None
+    assert window(0, 20, Track { channels: 3 }, Track {}) is .None
+    assert window(0, 20, Track {}, Track { gain: 2.01 }) is .None
+    let .Some(w) = window(0, 9223372036854775807, Track {}, Track {}) else { assert false
+        return }
+    assert !w.emit && w.end_exclusive == 442721857769029239
+}

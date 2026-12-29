@@ -1,0 +1,76 @@
+namespace bloom_mix
+
+// Zero channels means this source was absent from the take.
+@derive(Copy)
+pub struct Track {
+    channels: i64 = 0
+    gain: f64 = 1.0
+    muted: bool = false
+}
+
+pub struct Window {
+    first: i64
+    end_exclusive: i64
+    mic: Track
+    playback: Track
+    emit: bool
+}
+
+@derive(Copy)
+pub struct Sample {
+    index: i64
+    left: f64
+    right: f64 = 0.0
+}
+
+@derive(Copy)
+pub struct Stereo {
+    left: f64 = 0.0
+    right: f64 = 0.0
+    clipped: bool = false
+}
+
+priv fn valid(track: Track) -> bool {
+    track.channels >= 0 && track.channels <= 2 && track.gain >= 0.0 && track.gain <= 2.0
+}
+
+priv fn enabled(track: Track) -> bool {
+    track.channels > 0 && !track.muted
+}
+
+// ceil(us * 48000 / 1000000), retaining global phase even on partial groups.
+priv fn tick(us: i64) -> i64 {
+    (us / 125) * 6 + ((us % 125) * 6 + 124) / 125
+}
+
+pub fn window(start_us: i64, end_us: i64, mic: Track, playback: Track) -> Option<Window> {
+    if start_us < 0 || end_us <= start_us || !valid(mic) || !valid(playback) { return .None }
+    let first = tick(start_us)
+    let end = tick(end_us)
+    let emit = end > first && (enabled(mic) || enabled(playback))
+    .Some(Window { first, end_exclusive: end, mic, playback, emit })
+}
+
+priv fn source(track: Track, index: i64, sample: Option<Sample>) -> Option<Stereo> {
+    if !enabled(track) { return .Some(Stereo {}) }
+    let .Some(s) = sample else { return .None }
+    let right = if track.channels == 1 { s.left } else { s.right }
+    if s.index != index || !(s.left >= -1.0 && s.left <= 1.0 &&
+        right >= -1.0 && right <= 1.0) { return .None }
+    .Some(Stereo { left: s.left * track.gain, right: right * track.gain })
+}
+
+priv fn saturate(x: f64) -> f64 {
+    if x < -1.0 { -1.0 } else if x > 1.0 { 1.0 } else { x }
+}
+
+// Call with a global source frame index, never a segment-relative offset.
+pub fn mix(w: Window, index: i64, mic: Option<Sample>, playback: Option<Sample>) -> Option<Stereo> {
+    if !w.emit || index < w.first || index >= w.end_exclusive { return .None }
+    let .Some(a) = source(w.mic, index, mic) else { return .None }
+    let .Some(b) = source(w.playback, index, playback) else { return .None }
+    let left = a.left + b.left
+    let right = a.right + b.right
+    let clipped = left > 1.0 || left < -1.0 || right > 1.0 || right < -1.0
+    .Some(Stereo { left: saturate(left), right: saturate(right), clipped })
+}

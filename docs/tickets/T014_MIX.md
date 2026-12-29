@@ -4,9 +4,9 @@
 | --- | --- |
 | ID | T014 |
 | Type / priority | Local engine slice / P0 |
-| Status | DRAFT |
-| Owner / reviewer | Unassigned / Unassigned |
-| Branch / worktree | ticket/T014 / ../bloom-T014 (planned) |
+| Status | IN_REVIEW |
+| Owner / reviewer | Mix builder / Mix reviewer |
+| Branch / worktree | ticket/T014 / GitHub branch |
 | Parallel wave | C |
 | Prerequisites | Independent PASS and integration of [T002](T002_CONTRACT.md) |
 | Requirement | [FR-014](../REQUIREMENTS.md) |
@@ -37,8 +37,7 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — pending
-- Commands, inputs, expected and observed results — pending
-- Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — pending assignment
-- Integrated revision and evidence link — pending
+- Baseline 26a8118. Candidate and independent verdict tracked on ticket/T014.
+- Run [core checks](../../shared/README.md) in core/mix. Expect 192000 F2 stereo frames and no sample at trimOut. Tests use normalized amplitudes.
+- T019 consumes the same window for review and delivery. Pin a window from the saved settings. Skip audio when emit is false. Otherwise feed each global index in [first, end_exclusive) with matching PCM16 divided by 32768. Treat missing output inside that interval as a fault. Accumulate clipping warnings until revision changes. Gain zero keeps the enabled track silent.
+- Integration evidence pending.
