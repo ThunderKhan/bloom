@@ -4,9 +4,9 @@
 | --- | --- |
 | ID | T007 |
 | Type / priority | Local engine slice / P0 |
-| Status | DRAFT |
-| Owner / reviewer | Unassigned / Unassigned |
-| Branch / worktree | ticket/T007 / ../bloom-T007 (planned) |
+| Status | IN_REVIEW |
+| Owner / reviewer | Audio builder / Audio reviewer |
+| Branch / worktree | ticket/T007 / GitHub branch |
 | Parallel wave | C |
 | Prerequisites | Independent PASS and integration of [T002](T002_CONTRACT.md) |
 | Requirement | [FR-007](../REQUIREMENTS.md) |
@@ -37,8 +37,6 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — pending
-- Commands, inputs, expected and observed results — pending
-- Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — pending assignment
-- Integrated revision and evidence link — pending
+- Base 10c4e69956e72db4dcd665de4c71a5fc92586874. Candidate, Windows results and review tracked in the ticket/T007 PR.
+- See [audio checks](../../windows/audio/README.md) and delegated audio.yml. Synthetic inputs only.
+- Independent verdict and integration pending. Physical loopback and drift verification deferred to T018.
