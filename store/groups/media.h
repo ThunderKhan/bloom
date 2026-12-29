@@ -114,7 +114,7 @@ struct Video {
         // Reopen without any encoder state. Bound the read loop to the planned window.
         com_ptr<IMFSourceReader> reader;
         check_hresult(MFCreateSourceReaderFromURL(path.c_str(), nullptr, reader.put()));
-        constexpr DWORD video = MF_SOURCE_READER_FIRST_VIDEO_STREAM;
+        constexpr DWORD video = static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM);
         com_ptr<IMFMediaType> type;
         check_hresult(reader->GetNativeMediaType(video, 0, type.put()));
         GUID codec{};

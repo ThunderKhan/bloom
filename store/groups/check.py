@@ -1,5 +1,6 @@
 """Independent synthetic readback. Requires FFmpeg 9.1 on PATH."""
 import json
+import re
 from pathlib import Path
 from array import array
 import subprocess
@@ -18,6 +19,8 @@ def rows(path):
 
 def verify(root, windows):
     project = read(root / "project.json")
+    assert re.fullmatch(r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}",
+                        project["projectId"])
     assert project["sources"] == dict(screen=True, camera=True, mic=True, mix=True)
     assert [t["id"] for t in project["tracks"]] == [1, 2, 3, 4]
     commits = rows(root / "commits.jsonl")
@@ -34,7 +37,8 @@ def verify(root, windows):
         assert rows(events) == [
             [dict(tUs=0, order=0, kind="scene", payload="bubble")],
             [dict(tUs=start, order=0, kind="scene", payload="split"),
-             dict(tUs=start, order=1, kind="focus", payload=[.25, .5])],
+             dict(tUs=start, order=1, kind="focus", payload=[.25, .5]),
+             dict(tUs=start + 1, order=0, kind="scene", payload="presenter")],
             [],
         ][seq]
         for camera, name in enumerate(files[:2]):

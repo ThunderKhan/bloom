@@ -17,6 +17,7 @@ void group(Take& take, Tick end, Take::End why) {
     if (start == 5000000) {
         take.event({start,0,Kind::Split});
         take.event({start,1,Kind::Focus,0.25,0.5});
+        take.event({start+1,0,Kind::Camera});
     }
     std::vector<BYTE> screen(1920*1080*3/2,128), camera(1280*720*3/2,128);
     for (Tick n = first(start,30); n < first(end,30); ++n) {
@@ -44,6 +45,30 @@ void run() {
     assert(fs::create_directory(root));
     auto out = root / "full.bloom";
     Options all{true,1,2};
+    {
+        auto path = root / "quota.bloom";
+        // 13,304,000 bits/s for the four tracks plus 20 percent for five seconds.
+        constexpr Tick minimum = reserve + 9978000;
+        Tick available = minimum - 1;
+        auto quota = [&] { return available; };
+        reject([&]{ Take low(path,all,{},quota); }, Fault::DiskLow);
+        assert(!fs::exists(path / "project.json"));
+        available = minimum;
+        Take enough(path,all,{},quota);
+        group(enough,33000,Take::End::Pause);
+        --available;
+        reject([&]{ enough.begin(); }, Fault::DiskLow);
+        assert(enough.sealedUs() == 33000 && !fs::exists(path / "groups/1"));
+    }
+    {
+        auto path = root / "crossed.bloom";
+        Tick available = reserve + 20000000;
+        Take t(path,{}, {}, [&]{ return available; });
+        t.begin();
+        available = reserve - 1;
+        reject([&]{t.event({0,0,Kind::Screen});},Fault::DiskLow);
+        assert(!t.sealedUs());
+    }
     {
         fs::create_directory(out);
         std::ofstream(out / "project.lock");

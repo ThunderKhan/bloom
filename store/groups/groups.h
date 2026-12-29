@@ -29,7 +29,7 @@ struct Event {
         string type, payload;
         switch (kind) {
         case Kind::Screen: payload = "\"screen\""; break;
-        case Kind::Camera: payload = "\"camera\""; break;
+        case Kind::Camera: payload = "\"presenter\""; break;
         case Kind::Bubble: payload = "\"bubble\""; break;
         case Kind::Split: payload = "\"split\""; break;
         case Kind::Focus:
@@ -64,6 +64,7 @@ class Take {
     fs::path root, dir;
     Options opt;
     std::function<void(const char*)> boundary;
+    std::function<Tick()> quota;
     std::vector<winrt::handle> directories;
     std::optional<File> lock, journal, events;
     std::optional<Video> videos[2];
@@ -86,7 +87,8 @@ class Take {
     void space(Tick extra = 0) {
         ULARGE_INTEGER freeBytes{};
         require(GetDiskFreeSpaceExW(root.c_str(), &freeBytes, nullptr, nullptr) &&
-                freeBytes.QuadPart >= static_cast<ULONGLONG>(reserve + extra), Fault::DiskLow);
+                freeBytes.QuadPart >= static_cast<ULONGLONG>(reserve + extra) &&
+                (!quota || quota() >= reserve + extra), Fault::DiskLow);
     }
     void point(const char* phase) {
         if (boundary) boundary(phase);
@@ -101,7 +103,7 @@ class Take {
         GetSystemTime(&t);
         auto json = std::format(
             R"({{"version":1,"projectId":"{}","createdUtc":"{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z","canvas":[1920,1080],"sources":{{"screen":true,"camera":{},"mic":{},"mix":{}}},"clickOptIn":{},"tracks":[)",
-            winrt::to_string(guid), t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond,
+            winrt::to_string(guid).substr(1, 36), t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond,
             opt.camera, opt.mic != 0, opt.mix != 0, opt.clicks);
         json += R"({"id":1,"kind":"screen","codec":"H264","dimensions":[1920,1080]})";
         if (opt.camera) json += R"(,{"id":2,"kind":"camera","codec":"H264","dimensions":[1280,720]})";
@@ -126,11 +128,19 @@ class Take {
     static constexpr const char* names[] = {"screen.mp4","camera.mp4","mic.wav","mix.wav","events.jsonl"};
     fs::path temp(int i) const { return dir / (string("pending-") + names[i]); }
 public:
-    Take(fs::path folder, Options options, std::function<void(const char*)> hook = {})
-        : root(folder.lexically_normal()), opt(options), boundary(std::move(hook)) {
+    Take(fs::path folder, Options options, std::function<void(const char*)> hook = {},
+         std::function<Tick()> available = {})
+        : root(folder.lexically_normal()), opt(options), boundary(std::move(hook)),
+          quota(std::move(available)) {
         require(opt.mic <= 2 && opt.mix <= 2 && root.is_absolute() &&
                 root.root_name().native().size() == 2 && root.extension() == L".bloom" &&
                 GetDriveTypeW(root.root_path().c_str()) == DRIVE_FIXED, Fault::InvalidProject);
+        for (const auto& part : root.relative_path()) {
+            const auto& name = part.native();
+            require(!name.empty() && name.back() != L'.' && name.back() != L' ' &&
+                    name.find_first_of(L":*?\"<>|") == std::wstring::npos &&
+                    name.find(L'\0') == std::wstring::npos, Fault::InvalidProject);
+        }
         wchar_t system[32]{};
         require(GetVolumeInformationW(root.root_path().c_str(), nullptr, 0, nullptr, nullptr,
                 nullptr, system, 32) && wcscmp(system, L"NTFS") == 0, Fault::InvalidProject);
