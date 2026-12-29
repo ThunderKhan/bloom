@@ -2,7 +2,7 @@
 
 An open-source desktop recorder for people who explain things on screen. Switch from a full camera introduction to a circular camera over a demo, then fix the switch or move the bubble **after** the take. Keep the original media on your computer.
 
-**Design stage.** No application, installer or measured performance yet. The proposal targets Windows 11 x64 first, with Blood for recording logic and editing. Offline operation, no account, no watermark, no software time cap and no AI are product requirements.
+**Feasibility stage.** The [Blood host experiment](proof/abi/README.md) passed two clean Windows x64 jobs. Media feasibility is still under review. No application, installer or measured performance yet. The proposal targets Windows 11 x64 first, with Blood for recording logic and editing. Offline operation, no account, no watermark, no software time cap and no AI are product requirements.
 
 - [Read the proposal and research](docs/01_INDEX.md)
 - [Review the architecture decisions](docs/10_ARCHITECTURE_DECISION.md)

@@ -8,8 +8,8 @@ Only the integration coordinator edits this ledger. Assignment, evidence, blocke
 
 | Ticket | Status | Owner | Reviewer | Worktree | Evidence | Integration |
 | --- | --- | --- | --- | --- | --- | --- |
-| [T000](docs/tickets/T000_ABI.md) | IN_REVIEW | ABI builder | ABI reviewer | ticket/T000 | [two Windows jobs](https://github.com/ThunderKhan/bloom/actions/runs/52452659032) | PR #2 |
-| [T001](docs/tickets/T001_MEDIA.md) | BLOCKED | Media builder | Media reviewer | ticket/T001 | Synthetic checks only | PR #3 |
+| [T000](docs/tickets/T000_ABI.md) | DONE | ABI builder | ABI reviewer | ticket/T000 | [two Windows jobs](https://github.com/ThunderKhan/bloom/actions/runs/52452882308) | PR #2 ea13969 |
+| [T001](docs/tickets/T001_MEDIA.md) | BLOCKED | Media builder | Media reviewer | ticket/T001 | [Synthetic Windows control](https://github.com/ThunderKhan/bloom/actions/runs/52452935654), physical evidence missing | PR #3 draft |
 | [T002](docs/tickets/T002_CONTRACT.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
 | [T003](docs/tickets/T003_CLOCK.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
 | [T004](docs/tickets/T004_SESSION.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
