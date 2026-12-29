@@ -4,9 +4,9 @@
 | --- | --- |
 | ID | T000 |
 | Type / priority | Feasibility / P0 |
-| Status | DRAFT |
-| Owner / reviewer | Unassigned / Unassigned |
-| Branch / worktree | ticket/T000 / ../bloom-T000 (planned) |
+| Status | IN_REVIEW |
+| Owner / reviewer | ABI builder / independent ABI reviewer |
+| Branch / worktree | ticket/T000 / ../bloom-T000 |
 | Parallel wave | A |
 | Prerequisites | Approval and assignment only |
 | Requirement | [NFR-000](../REQUIREMENTS.md) |
@@ -37,8 +37,8 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — pending
-- Commands, inputs, expected and observed results — pending
+- Baseline 1dcc234. See ticket PR for candidate SHA, proof/abi and isolated Windows check.
+- Linux check and lint passed. 100 cycles, 400 rejections, descriptors 6 to 6. Two fresh Windows Server 2025 x64 VMs passed at [0209696](https://github.com/ThunderKhan/bloom/actions/runs/52452659032) with Blood 0.0.26, SDK 10.0.26100.0, LLVM 20.1.8 and 63 to 63 handles each. These establish the Windows host ABI only. Windows 11 device validation stays with T001.
 - Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — pending assignment
+- Risks, blockers and next action — Recheck both jobs after raising the PowerShell minimum. Review in PR #2.
 - Integrated revision and evidence link — pending

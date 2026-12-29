@@ -1,0 +1,6 @@
+Package {
+    name: "bloom_probe"
+    src: "src"
+    caps: []
+    ffi: Ffi { symbols: ["bloom_echo"] }
+}

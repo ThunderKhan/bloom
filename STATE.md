@@ -1,6 +1,6 @@
 # Bloom development state
 
-Foundation under review on docs from main at b55b65d6965ab419e8190aa8c5659bee36716dbb. No product implementation, tests, installer or platform evidence yet. The [index](docs/01_INDEX.md) is the reading map. After owner approval and merge, record the approved SHA, assign independent reviewers and start T000 and T001 on isolated branches. T002 waits for both affirmative decisions.
+[Foundation PR](https://github.com/ThunderKhan/bloom/pull/1) merged at 1dcc2346e06e1c9516efc79044800c31631e8738. Wave A feasibility only. No application or installer. [T000](https://github.com/ThunderKhan/bloom/pull/2) covers only the Windows x64 ABI. Windows 11 desktop certification remains outstanding. [T001](https://github.com/ThunderKhan/bloom/pull/3) requires attended Windows 11 source and timing evidence before T002 can start. See the [index](docs/01_INDEX.md).
 
 Trace source d1f303376587315f7f5e95c31d3fb66ea7a13cae. Expected .agents Git tree 3d3ef0ac35cb4d0e0804765c8869a7c1f007155d with 1,366 tracked files. Verify with git rev-parse HEAD:.agents and git ls-files .agents. Keep upstream internal references unchanged.
 
@@ -8,8 +8,8 @@ Only the integration coordinator edits this ledger. Assignment, evidence, blocke
 
 | Ticket | Status | Owner | Reviewer | Worktree | Evidence | Integration |
 | --- | --- | --- | --- | --- | --- | --- |
-| [T000](docs/tickets/T000_ABI.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
-| [T001](docs/tickets/T001_MEDIA.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T000](docs/tickets/T000_ABI.md) | IN_REVIEW | ABI builder | ABI reviewer | ticket/T000 | [two Windows jobs](https://github.com/ThunderKhan/bloom/actions/runs/52452659032) | PR #2 |
+| [T001](docs/tickets/T001_MEDIA.md) | BLOCKED | Media builder | Media reviewer | ticket/T001 | Synthetic checks only | PR #3 |
 | [T002](docs/tickets/T002_CONTRACT.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
 | [T003](docs/tickets/T003_CLOCK.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
 | [T004](docs/tickets/T004_SESSION.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |

@@ -1,0 +1,14 @@
+namespace bloom_probe;
+
+// C owns both disjoint views and the opaque token. Zero signals rejection.
+// The wire length may be corrupt, but the two slice capacities come from the host.
+@export("bloom_echo")
+pub fn echo(token: u64, input: [u8], declared: u64, mut output: [u8]) -> u64 {
+    if token == 0 || declared != input.len() || output.len() < declared {
+        return 0
+    }
+    for i in 0..declared {
+        output[i] = input[i]
+    }
+    token
+}
