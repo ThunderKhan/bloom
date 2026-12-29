@@ -4,7 +4,7 @@
 | --- | --- |
 | ID | T006 |
 | Type / priority | Local engine slice / P0 |
-| Status | IN_REVIEW |
+| Status | DONE |
 | Owner / reviewer | Camera builder / independent Camera reviewer |
 | Branch / worktree | ticket/T006 / ../bloom-T006 |
 | Parallel wave | C |
@@ -24,8 +24,8 @@ Bind explicit selection and preview to Source Reader. Deliver timestamped sample
 
 ## Acceptance criteria
 
-- [ ] Enabled camera emits a visible patch on the agreed sample seam across layout changes.
-- [ ] Disabled, denied or disconnected devices never silently select a replacement.
+- [x] Enabled camera emits a visible patch on the agreed sample seam across layout changes.
+- [x] Disabled, denied or disconnected devices never silently select a replacement.
 
 ## Verification plan
 
@@ -37,8 +37,6 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline e679536d. See the ticket PR for candidate and changed paths.
-- Run the [offline checks](../../shared/README.md) with the local tests. Exact outcomes reside in the PR.
-- Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — Physical timing and unplug deferred to T018. See [camera notes](../../windows/camera/README.md).
-- Integrated revision and evidence link — pending
+Independent PASS on 9cb6c0d85a7f925ea10b8c50b988c2e3b6b57ca4 against e679536. [PR #11](https://github.com/ThunderKhan/bloom/pull/11) merged as 33d3b69. [Camera checks](https://github.com/ThunderKhan/bloom/actions/runs/52494467544) compiled the native reader and passed generated RGB32 patch, clock, denial, disconnect, overload and cancellation checks. [Shared checks](https://github.com/ThunderKhan/bloom/actions/runs/52494467609) passed. Follow the [worker instructions](../../windows/camera/README.md) to reproduce.
+
+The worker has no layout input. A synthetic consumer models preview visibility while keeping the recording track active. T018 must still verify actual scene transitions, physical flash alignment, unplug and driver cancellation with the integrated host. No camera was accessed in CI.

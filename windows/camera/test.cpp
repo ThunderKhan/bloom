@@ -82,7 +82,19 @@ int main() {
     Fixture::denied = true;
     assert(capture() == Result::permission && frames == 0 && Fixture::live == 0);
     Fixture::denied = false;
-    assert(capture() == Result::lost && frames == 3 && Fixture::opens == 2);
+    // Record continuously while the preview switches to screen-only and back.
+    int preview[2]{}, shown = 0;
+    auto scene = [&](Mode mode, IMFSample* sample, int64_t us) {
+        const bool visible = us < 540000 || us >= 580000;
+        if (visible) {
+            assert(shown < 2);
+            preview[shown++] = frames;
+        }
+        return patch(mode, sample, us);
+    };
+    assert(run<Fixture>(true, L"chosen", {}, now, scene) == Result::lost);
+    assert(frames == 3 && Fixture::opens == 2);
+    assert(shown == 2 && preview[0] == 0 && preview[1] == 2);
     frames = 0;
     Fixture::gap = true;
     assert(capture() == Result::clock && frames == 1);
