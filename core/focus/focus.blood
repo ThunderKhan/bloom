@@ -59,21 +59,22 @@ pub fn mark(g: Gate, d: Display, id: i64, at_us: i64, x_dip: f64, y_dip: f64) ->
 
 // IDs are increasing event sequence numbers, not wall times. The effective
 // edit list is authoritative after first save, including an empty list.
-pub fn resolve(opted_in: bool, events: [Cue], saved: Option<[Cue]>) -> Option<[Cue]> {
+pub fn resolve(opted_in: bool, events: [Cue], saved: Option<[Cue]>) -> Option<Vec<Cue>> {
+    let result: Vec<Cue> = []
     if saved is .Some(edits) {
         let prior: i64 = -1
         for c in edits {
             if !valid(c) || (!c.manual && !opted_in) ||
                 (prior >= 0 && c.at_us - prior < 1400000) { return .None }
+            result.push(c)
             prior = c.at_us
         }
-        return .Some(edits)
+        return .Some(move result)
     }
-    let result: [Cue] = []
     let last: i64 = -1
     let previous: i64 = -1
     let sequence: i64 = 0
-    let next: i64 = 0
+    let next: u64 = 0
     for c in events {
         if !valid(c) || c.at_us < previous || c.id <= sequence { return .None }
         previous = c.at_us
@@ -94,5 +95,5 @@ pub fn resolve(opted_in: bool, events: [Cue], saved: Option<[Cue]>) -> Option<[C
         result.push(c)
         last = c.at_us
     }
-    .Some(result)
+    .Some(move result)
 }
