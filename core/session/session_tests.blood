@@ -213,3 +213,43 @@ test "new selection invalidates queued starts and stale commands make no writes"
     assert d.run(.Save) == .Refused(.InvalidProject)
     assert d.session == before
 }
+
+test "writer loss while stopping preserves the first fault and only verified media" {
+    for duration in [0i64, 2000000] {
+        let d = Fake {}
+        record(mut d)
+        let token = d.session.token
+        assert d.run(.Tick(6000000)) == .Accepted
+        assert d.run(.Stop) == .Drain
+        assert !d.session.accepts(token) && !d.session.accepts_click(token)
+        assert d.session.active == selection()
+        assert d.run(.Lost(.DiskLow)) == .Accepted
+        assert d.run(.Lost(.Encode)) == .Accepted
+        assert d.run(.Lost(.Clear)) == .Refused(.InvalidState)
+        assert d.run(.Stop) == .SharedStop
+        assert d.run(.Sealed(6000001)) == .Refused(.InvalidState)
+        assert d.session.state == .Finalizing && d.session.active == selection()
+        assert d.session.fault == .DiskLow && d.drains == 1
+        if duration == 0 {
+            assert d.run(.Sealed(duration)) == .Empty
+            assert d.session.state == .Idle
+        } else {
+            assert d.run(.Sealed(duration)) == .Accepted
+            assert d.session.state == .Review
+        }
+        assert d.session.fault == .DiskLow
+        assert d.session.sealed_us == duration && d.session.elapsed_us == duration
+        assert d.session.active == Sources {} && d.opened == Sources {}
+        assert d.drains == 1
+    }
+}
+
+test "an unexplained short seal never reports a clean take" {
+    let d = Fake {}
+    record(mut d)
+    assert d.run(.Tick(12)) == .Accepted
+    assert d.run(.Stop) == .Drain
+    assert d.run(.Sealed(10)) == .Accepted
+    assert d.session.fault == .Encode && d.session.sealed_us == 10
+    assert d.session.active == Sources {}
+}

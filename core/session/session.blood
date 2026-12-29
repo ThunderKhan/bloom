@@ -72,8 +72,9 @@ priv fn reset(mut s: Session) {
 
 priv fn stop(mut s: Session, fault: Fault) -> Reply {
     s.state = .Finalizing
+    // Stop accepting samples immediately. Keep the last acknowledged
+    // source badges until Sealed confirms the host has shut down.
     s.pending = .Stopping
-    s.active = Sources {}
     s.fault = fault
     .Drain
 }
@@ -180,6 +181,13 @@ pub fn Session.send(mut s: Session, token: Token, command: Command) -> Reply {
         // Drain joins any in-flight pause seal and cancels a pending
         // resume. Quiesced and Started can no longer complete either one.
         .Stop if s.state == .Recording || s.state == .Paused => stop(mut s, .Clear)
+        .Lost(.Clear) => .Refused(.InvalidState)
+        .Lost(reason) if s.state == .Finalizing => {
+            // Preserve the first failure, including a writer error that
+            // arrives during an ordinary Stop. The drain already owns cleanup.
+            if s.fault == .Clear { s.fault = reason }
+            .Accepted
+        }
         .Lock | .GeometryChanged | .Lost(_) if s.state == .Arming || s.state == .Recording || s.state == .Paused => {
             let reason = match command {
                 .Lost(f) => f
@@ -190,6 +198,8 @@ pub fn Session.send(mut s: Session, token: Token, command: Command) -> Reply {
             stop(mut s, reason)
         }
         .Sealed(us) if s.state == .Finalizing && us >= s.sealed_us && us <= s.elapsed_us => {
+            // Never present an unexpectedly short verified tail as success.
+            if us < s.elapsed_us && s.fault == .Clear { s.fault = .Encode }
             if us == 0 {
                 let reason = s.fault
                 reset(mut s)
@@ -199,6 +209,7 @@ pub fn Session.send(mut s: Session, token: Token, command: Command) -> Reply {
             s.elapsed_us = us
             s.sealed_us = us
             s.selected = Sources {}
+            s.active = Sources {}
             s.state = .Review
             s.pending = .Ready
             s.revision = 1
