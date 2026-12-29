@@ -1,0 +1,414 @@
+#pragma once
+#include <windows.h>
+#include "ids.h"
+#include <algorithm>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace bloom::start {
+using std::wstring;
+using std::to_wstring;
+using Token = uint64_t;
+
+struct Preferences {
+    int seconds = 3;
+    bool reduced = false;
+
+    // Only these two preferences can cross the settings boundary.
+    std::string encode() const {
+        return "{\"version\":1,\"reducedMotion\":" + std::string(reduced ? "true" : "false") +
+               ",\"countdownSeconds\":" + std::to_string(seconds) + "}\n";
+    }
+    static Preferences decode(const std::string& bytes) {
+        for (int seconds : {0, 3, 5})
+            for (bool reduced : {false, true})
+                if (Preferences{seconds, reduced}.encode() == bytes) return {seconds, reduced};
+        return {};
+    }
+};
+
+struct Display {
+    Token id;
+    unsigned number, width, height;
+    wstring label() const {
+        return L"Display " + to_wstring(number) + L" (" + to_wstring(width) +
+               L" x " + to_wstring(height) + L")";
+    }
+};
+struct Folder {
+    Token id{};
+    wstring path;
+    uint64_t freeBytes{};
+};
+enum class Scene { screen, bubble, presenter, split };
+struct Selection {
+    Token display{}, camera{}, mic{}, mix{}, folder{};
+    Scene scene{};
+    bool clicks{};
+    Preferences options{};
+    uint64_t groupBudget() const {
+        // Five seconds including the 20 percent storage margin.
+        return 6ULL * (1000000 + (camera ? 375000 : 0) +
+                       (mic ? 192000 : 0) + (mix ? 192000 : 0));
+    }
+};
+
+enum class Phase { arming, recording, idle };
+struct Snapshot {
+    Token session, generation;
+    Phase phase;
+    unsigned remainingSeconds;
+    wstring fault;
+};
+
+// UI-thread facade over the native host. Queries use acknowledged cached
+// values or modal pickers. The host owns all devices and worker queues.
+struct Host {
+    virtual std::vector<Display> pick(HWND owner) = 0;
+    virtual bool confirm(Token display) = 0; // compare against live picker result
+    virtual Folder destination(HWND owner, bool choose) = 0;
+    virtual Token preview(HWND owner, int control) = 0; // exact chosen device or zero
+    virtual void closePreview(Token device) = 0;
+    virtual void draw(Token camera, HDC dc, RECT bounds) = 0;
+    virtual unsigned level(Token audio) = 0;
+    virtual void savePreferences(std::string bytes) = 0;
+    virtual void openProject(HWND owner) = 0;
+    // Configure and Start. Host revalidates identities and disk and owns
+    // the countdown clock. A zero session means refusal.
+    virtual Token begin(Selection selection) = 0;
+    virtual void cancel(Token session) = 0;
+protected:
+    ~Host() = default;
+};
+
+class Panel {
+    Host& host;
+    HWND window{};
+    HFONT heading{};
+    Folder folder;
+    std::vector<Display> choices;
+    Selection take;
+    Token session{}, generation{};
+    std::optional<unsigned> countdown;
+    Preferences preferred;
+    bool lockedMotion, finished{}, cancelling{}, modal{};
+    int fullHeight{}, offset{};
+    static constexpr uint64_t reserve = 512ULL << 20;
+    static constexpr int delays[] = {0, 3, 5};
+
+    HWND item(int id) const { return GetDlgItem(window, id); }
+    bool checked(int id) const { return IsDlgButtonChecked(window, id) == BST_CHECKED; }
+    void check(int id, bool on) { CheckDlgButton(window, id, on ? BST_CHECKED : BST_UNCHECKED); }
+    int index(int id) const { return int(SendMessageW(item(id), CB_GETCURSEL, 0, 0)); }
+    void add(int id, const wchar_t* s) { SendMessageW(item(id), CB_ADDSTRING, 0, LPARAM(s)); }
+    void select(int id, int i) { SendMessageW(item(id), CB_SETCURSEL, i, 0); }
+    void status(const wstring& s) {
+        SetDlgItemTextW(window, STATUS_TEXT, s.c_str());
+        NotifyWinEvent(EVENT_OBJECT_NAMECHANGE, item(STATUS_TEXT), OBJID_CLIENT, CHILDID_SELF);
+    }
+    void layouts() {
+        SendMessageW(item(LAYOUT), CB_RESETCONTENT, 0, 0);
+        add(LAYOUT, L"Screen");
+        if (take.camera) {
+            add(LAYOUT, L"Bubble");
+            add(LAYOUT, L"Presenter");
+            add(LAYOUT, L"Split");
+        }
+        select(LAYOUT, 0);
+        take.scene = Scene::screen;
+    }
+    bool enough() const { return folder.id && folder.freeBytes >= reserve + take.groupBudget(); }
+    bool ready() const {
+        return take.display && enough() && checked(CONSENT) &&
+               checked(CAMERA) == bool(take.camera) && checked(MIC) == bool(take.mic) &&
+               checked(MIX) == bool(take.mix);
+    }
+    void meters() {
+        InvalidateRect(item(PREVIEW), nullptr, TRUE);
+        auto meter = [&](int id, Token token) {
+            auto label = token && !session ? to_wstring((std::min)(100u, host.level(token))) + L"%" : L"Off";
+            SetDlgItemTextW(window, id, label.c_str());
+        };
+        meter(MIC_LEVEL, take.mic);
+        meter(MIX_LEVEL, take.mix);
+    }
+    void refresh() {
+        bool idle = !session && !finished;
+        for (int id : {PICK, CAMERA, MIC, MIX, CLICKS, LAYOUT, FOLDER, DELAY, CONSENT, OPEN_PROJECT})
+            EnableWindow(item(id), idle);
+        EnableWindow(item(MOTION), idle && !lockedMotion);
+        EnableWindow(item(DISPLAY), idle && !choices.empty() && !take.display);
+        EnableWindow(item(CONFIRM), idle && index(DISPLAY) >= 0 && !take.display);
+        EnableWindow(item(RECORD_TAKE), idle && ready());
+        EnableWindow(item(IDCANCEL), !finished && !cancelling);
+        // A denied checkbox stays checked until explicitly disabled. Keep
+        // the reason visible even when other controls change the status.
+        SetDlgItemTextW(window, CAMERA, checked(CAMERA) && !take.camera ? L"Camera unavailable" : L"Camera");
+        SetDlgItemTextW(window, MIC, checked(MIC) && !take.mic ? L"Mic unavailable" : L"Microphone");
+        SetDlgItemTextW(window, MIX, checked(MIX) && !take.mix ? L"Mix unavailable" : L"Playback mix");
+        SetDlgItemTextW(window, DESTINATION, folder.path.c_str());
+        wstring capacity = !folder.id ? L"Choose a local folder." :
+            !enough() ? L"Low disk space. Free space or choose another folder." :
+            L"Approx. " + to_wstring((folder.freeBytes - reserve) / take.groupBudget() / 12) +
+            L" min available after reserve";
+        SetDlgItemTextW(window, SPACE_LEFT, capacity.c_str());
+        wstring summary = L"No display confirmed";
+        for (auto& d : choices) if (take.display && d.id == take.display) summary = d.label();
+        if (take.camera) summary += L" + camera";
+        if (take.mic) summary += L" + microphone";
+        if (take.mix) summary += L" + playback";
+        if (take.clicks) summary += L" + clicks";
+        SetDlgItemTextW(window, SUMMARY, summary.c_str());
+        meters();
+    }
+    void stopPreviews() {
+        for (Token* t : {&take.camera, &take.mic, &take.mix}) {
+            if (!session && *t) host.closePreview(*t);
+            *t = 0;
+        }
+    }
+    void closeInputs(bool preserveDenied = false) {
+        // Checked inputs without a token are denied. Closing other previews
+        // must not silently dismiss any outstanding permission failures.
+        if (!preserveDenied || take.camera) check(CAMERA, false);
+        if (!preserveDenied || take.mic) check(MIC, false);
+        if (!preserveDenied || take.mix) check(MIX, false);
+        stopPreviews();
+        check(CLICKS, false);
+        check(CONSENT, false);
+        take.clicks = false;
+        layouts();
+    }
+    void reset(const wstring& reason) {
+        closeInputs();
+        session = generation = take.display = 0;
+        countdown.reset();
+        cancelling = false;
+        choices.clear();
+        SendMessageW(item(DISPLAY), CB_RESETCONTENT, 0, 0);
+        refresh();
+        SetFocus(item(PICK));
+        status(reason);
+    }
+    void command(int id, int event) {
+        if (modal || finished) return;
+        if (id == IDCANCEL) {
+            if (session) {
+                if (!cancelling) {
+                    cancelling = true;
+                    refresh();
+                    status(L"Cancelling...");
+                    host.cancel(session);
+                }
+            } else DestroyWindow(window);
+            return;
+        }
+        if (session || !item(id) || !IsWindowEnabled(item(id))) return;
+        if (id == DISPLAY || id == LAYOUT || id == DELAY) {
+            if (event != CBN_SELCHANGE || index(id) < 0) return;
+        } else if (event != BN_CLICKED) return;
+
+        modal = true;
+        if (id != CONSENT && id != RECORD_TAKE) check(CONSENT, false);
+        if (id == PICK) {
+            reset(L"Choose a display in the system picker.");
+            choices = host.pick(window);
+            for (auto& d : choices) add(DISPLAY, d.label().c_str());
+            status(choices.empty() ? L"Selection cancelled." : L"Select the same display number and confirm.");
+            refresh();
+            SetFocus(item(choices.empty() ? PICK : DISPLAY));
+        } else if (id == CONFIRM) {
+            auto d = choices.at(index(DISPLAY));
+            if (!d.id || !host.confirm(d.id)) reset(L"Display mismatch. Choose again.");
+            else {
+                take.display = d.id;
+                SetFocus(item(CAMERA));
+                status(L"Display confirmed. Check the inputs and folder.");
+            }
+        } else if (id >= CAMERA && id <= MIX) {
+            Token& t = id == CAMERA ? take.camera : id == MIC ? take.mic : take.mix;
+            if (checked(id)) {
+                t = host.preview(window, id);
+                if (!t) {
+                    closeInputs(true);
+                    status(wstring(id == CAMERA ? L"Camera" : id == MIC ? L"Microphone" : L"Playback") +
+                           L" unavailable. Uncheck to disable or retry after checking permissions.");
+                }
+            } else {
+                if (t) host.closePreview(t);
+                t = 0;
+                status(L"Input disabled.");
+            }
+            if (id == CAMERA) layouts();
+            SetFocus(item(id));
+        } else if (id == CLICKS) take.clicks = checked(id);
+        else if (id == LAYOUT) take.scene = Scene(index(id));
+        else if (id == FOLDER) {
+            status(L"A shared or synced folder may expose recordings.");
+            auto chosen = host.destination(window, true);
+            if (chosen.id) folder = chosen;
+            SetFocus(item(FOLDER));
+        } else if (id == DELAY || id == MOTION) {
+            preferred.seconds = delays[index(DELAY)];
+            if (!lockedMotion) preferred.reduced = checked(MOTION);
+            take.options = preferred;
+            take.options.reduced |= lockedMotion;
+            host.savePreferences(preferred.encode());
+        } else if (id == OPEN_PROJECT) {
+            reset(L"Choose a project.");
+            host.openProject(window);
+            SetFocus(item(OPEN_PROJECT));
+        } else if (id == RECORD_TAKE && ready()) {
+            take.folder = folder.id;
+            auto confirmed = take;
+            // Close devices before handoff, retaining the confirmed layout
+            // and source indicators for the duration of the countdown.
+            stopPreviews();
+            session = host.begin(confirmed);
+            if (!session) reset(L"Start denied. Check permissions and space, then choose again.");
+            else {
+                take = confirmed;
+                status(L"Preparing recording. Press Escape to cancel.");
+                SetFocus(item(IDCANCEL));
+            }
+        }
+        modal = false;
+        refresh();
+    }
+    void scroll(int pos) {
+        SCROLLINFO info{sizeof(info), SIF_POS};
+        info.nPos = pos;
+        int next = SetScrollInfo(window, SB_VERT, &info, TRUE);
+        ScrollWindowEx(window, 0, offset - next, nullptr, nullptr, nullptr, nullptr,
+                       SW_SCROLLCHILDREN | SW_INVALIDATE | SW_ERASE);
+        offset = next;
+    }
+    void ensureFocus() {
+        HWND focus = GetFocus();
+        if (!IsChild(window, focus)) return;
+        RECT r{}, client{};
+        GetWindowRect(focus, &r);
+        MapWindowPoints(nullptr, window, reinterpret_cast<POINT*>(&r), 2);
+        GetClientRect(window, &client);
+        if (r.top < 4) scroll(offset + r.top - 4);
+        else if (r.bottom > client.bottom - 4) scroll(offset + r.bottom - client.bottom + 4);
+    }
+    void init() {
+        RECT r{}, client{};
+        GetWindowRect(window, &r);
+        GetClientRect(window, &client);
+        fullHeight = client.bottom;
+        MONITORINFO monitor{sizeof(monitor)};
+        GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor);
+        auto work = monitor.rcWork;
+        SetWindowPos(window, nullptr, work.left, work.top, r.right - r.left,
+                     (std::min)(r.bottom - r.top, work.bottom - work.top), SWP_NOZORDER);
+        GetClientRect(window, &client);
+        SCROLLINFO info{sizeof(info), SIF_RANGE | SIF_PAGE, 0, fullHeight - 1, UINT(client.bottom)};
+        SetScrollInfo(window, SB_VERT, &info, TRUE);
+        heading = CreateFontW(-MulDiv(20, GetDpiForWindow(window), 96), 0, 0, 0, FW_SEMIBOLD,
+            FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+        SendMessageW(item(HEADING), WM_SETFONT, WPARAM(heading), TRUE);
+        folder = host.destination(window, false);
+        for (auto label : {L"Off", L"3 seconds", L"5 seconds"}) add(DELAY, label);
+        select(DELAY, take.options.seconds == 5 ? 2 : take.options.seconds == 0 ? 0 : 1);
+        check(MOTION, take.options.reduced);
+        reset(L"Choose the display you want to record.");
+        SetTimer(window, 1, 100, nullptr);
+    }
+    static INT_PTR CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
+        auto self = reinterpret_cast<Panel*>(GetWindowLongPtrW(w, DWLP_USER));
+        if (msg == WM_INITDIALOG) {
+            self = reinterpret_cast<Panel*>(lp);
+            SetWindowLongPtrW(w, DWLP_USER, lp);
+            self->window = w;
+            self->init();
+            return FALSE;
+        }
+        if (!self) return FALSE;
+        switch (msg) {
+        case WM_COMMAND: self->command(LOWORD(wp), HIWORD(wp)); return TRUE;
+        case WM_CLOSE: self->command(IDCANCEL, 0); return TRUE;
+        case WM_TIMER:
+            if (!self->session && !self->modal) self->meters();
+            return TRUE;
+        case WM_MOUSEWHEEL:
+            self->scroll(self->offset - GET_WHEEL_DELTA_WPARAM(wp));
+            return TRUE;
+        case WM_VSCROLL: {
+            SCROLLINFO info{sizeof(info), SIF_ALL};
+            GetScrollInfo(w, SB_VERT, &info);
+            switch (LOWORD(wp)) {
+            case SB_THUMBTRACK: self->scroll(info.nTrackPos); break;
+            case SB_LINEUP: self->scroll(self->offset - 32); break;
+            case SB_LINEDOWN: self->scroll(self->offset + 32); break;
+            case SB_PAGEUP: self->scroll(self->offset - int(info.nPage)); break;
+            case SB_PAGEDOWN: self->scroll(self->offset + int(info.nPage)); break;
+            }
+            return TRUE;
+        }
+        case WM_DRAWITEM: {
+            if (wp != PREVIEW) return FALSE;
+            auto& draw = *reinterpret_cast<DRAWITEMSTRUCT*>(lp);
+            FillRect(draw.hDC, &draw.rcItem, GetSysColorBrush(COLOR_WINDOW));
+            if (self->take.camera && !self->session)
+                self->host.draw(self->take.camera, draw.hDC, draw.rcItem);
+            else {
+                SetTextColor(draw.hDC, GetSysColor(COLOR_WINDOWTEXT));
+                SetBkMode(draw.hDC, TRANSPARENT);
+                DrawTextW(draw.hDC, L"Preview off", -1, &draw.rcItem,
+                          DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+            }
+            return TRUE;
+        }
+        case WM_DESTROY:
+            KillTimer(w, 1);
+            if (self->session && !self->finished && !self->cancelling)
+                self->host.cancel(self->session);
+            self->closeInputs();
+            DeleteObject(self->heading);
+            self->window = nullptr;
+            return TRUE;
+        }
+        return FALSE;
+    }
+public:
+    Panel(Host& h, std::string preferences, bool osReduced)
+        : host(h), preferred(Preferences::decode(preferences)), lockedMotion(osReduced) {
+        take.options = preferred;
+        take.options.reduced |= lockedMotion;
+    }
+    Panel(const Panel&) = delete;
+    ~Panel() { if (window) DestroyWindow(window); }
+    HWND create() {
+        return CreateDialogParamW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(START_PANEL),
+                                  nullptr, proc, LPARAM(this));
+    }
+    bool translate(MSG& msg) {
+        bool handled = window && IsDialogMessageW(window, &msg);
+        if (window && (msg.message == WM_KEYDOWN || msg.message == WM_KEYUP)) ensureFocus();
+        return handled;
+    }
+    void update(const Snapshot& s) {
+        if (!window || !session || finished || s.session != session ||
+            !s.generation || s.generation < generation) return;
+        // A generation identifies a Start, not a notification. Arming ticks
+        // count down within it, then Recording or Idle ends the countdown.
+        if (s.generation != generation) countdown.reset();
+        generation = s.generation;
+        if (s.phase == Phase::idle) {
+            reset(s.fault.empty() ? L"Cancelled. Choose a display to try again." : s.fault);
+            ensureFocus();
+        } else if (s.phase == Phase::recording) {
+            finished = true;
+            DestroyWindow(window);
+        } else if (!cancelling) {
+            if (countdown && s.remainingSeconds >= *countdown) return;
+            countdown = s.remainingSeconds;
+            status(L"Recording in " + to_wstring(s.remainingSeconds) + L" seconds. Escape cancels.");
+        }
+    }
+};
+}
