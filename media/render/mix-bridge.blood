@@ -1,0 +1,27 @@
+namespace bloom_mix
+
+// Channel count zero means absent or muted. Return 2 on clipping, 3 for no audio.
+@export("render_mix")
+pub fn render_mix(start: i64, end: i64, first: i64, count: u64,
+    mc: i64, mg: f64, pc: i64, pg: f64, mic: [f64], playback: [f64], mut dst: [f64]) -> u64 {
+    let a = Track { channels: mc, gain: mg }
+    let b = Track { channels: pc, gain: pg }
+    let .Some(w) = window(start, end, a, b) else { return 0 }
+    if !w.emit { return 3 }
+    if first < w.first || count > 48000 || first > w.end_exclusive ||
+        count.to_i64() > w.end_exclusive - first || dst.len() != count*2 ||
+        (mc > 0 && mic.len() != count*2) || (pc > 0 && playback.len() != count*2) { return 0 }
+    let status: u64 = 1
+    for i in 0..count {
+        let index = first + i.to_i64()
+        let m: Option<Sample> = .None
+        let p: Option<Sample> = .None
+        if mc > 0 { m = .Some(Sample { index, left: mic[i*2], right: mic[i*2+1] }) }
+        if pc > 0 { p = .Some(Sample { index, left: playback[i*2], right: playback[i*2+1] }) }
+        let .Some(s) = mix(w, index, m, p) else { return 0 }
+        dst[i*2] = s.left
+        dst[i*2+1] = s.right
+        if s.clipped { status = 2 }
+    }
+    status
+}

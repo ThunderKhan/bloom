@@ -4,9 +4,9 @@
 | --- | --- |
 | ID | T019 |
 | Type / priority | Integration / P0 |
-| Status | DRAFT |
-| Owner / reviewer | Unassigned / Unassigned |
-| Branch / worktree | ticket/T019 / ../bloom-T019 (planned) |
+| Status | IN_REVIEW |
+| Owner / reviewer | Render builder / Render reviewer |
+| Branch / worktree | ticket/T019 / GitHub branch |
 | Parallel wave | D |
 | Prerequisites | Independent PASS and integration of [T013](T013_FRAME.md), [T014](T014_MIX.md) |
 | Requirement | [FR-019](../REQUIREMENTS.md) |
@@ -37,8 +37,4 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — pending
-- Commands, inputs, expected and observed results — pending
-- Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — pending assignment
-- Integrated revision and evidence link — pending
+- Baseline 8944d80. Run pwsh -NoProfile -File media/render/windows.ps1 in an isolated Windows checkout. Review and evidence on the T019 PR.
