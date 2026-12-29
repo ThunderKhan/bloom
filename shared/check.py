@@ -55,7 +55,33 @@ def validate(x):
                           (3400000, 4400000, 1, 1)], "F2")
 
 
+class FakeSource:
+    """A test double for injecting valid, late or misrouted callbacks."""
+    def __init__(self, example):
+        self.snapshot = copy.deepcopy(example["snapshot"])
+        self.received = []
+
+    def deliver(self, event):
+        s = self.snapshot
+        if (s["state"] != "Recording" or event["id"] != s["id"]
+                or event["generation"] != s["generation"]):
+            return False
+        self.received.append(copy.deepcopy(event))
+        return True
+
+
 class Contract(unittest.TestCase):
+    def test_double(self):
+        fake = FakeSource(EXAMPLE)
+        event = EXAMPLE["event"]
+        self.assertTrue(fake.deliver(event))
+        fake.snapshot["state"] = "Paused"
+        self.assertFalse(fake.deliver(event))
+        fake.snapshot.update(state="Recording", generation=4)
+        self.assertFalse(fake.deliver(event))
+        self.assertTrue(fake.deliver(dict(event, generation=4)))
+        self.assertEqual([e["generation"] for e in fake.received], [3, 4])
+
     def test_reference(self):
         validate(EXAMPLE)
 
@@ -85,7 +111,7 @@ class Contract(unittest.TestCase):
             ticket = file.name[:4]
             self.assertNotIn(ticket, graph)
             body = read(file)
-            row, = [r for r in plan.splitlines() if file.name in r]
+            row, = [r for r in plan.splitlines() if r.startswith('| ') and file.name in r.split('|')[2]]
             self.assertIn(file.name, ledger)
             req = re.search(r"N?FR-\d{3}", body)[0]
             self.assertEqual(req[-3:], ticket[-3:])
@@ -101,6 +127,14 @@ class Contract(unittest.TestCase):
             self.assertEqual(deps, set(re.findall(r"\[(T\d{3})\]", pre)))
             graph[ticket] = deps
         self.assertEqual(set(graphlib.TopologicalSorter(graph).static_order()), set(graph))
+        reachable = set()
+        pending = ["T025"]
+        while pending:
+            item = pending.pop()
+            if item not in reachable:
+                reachable.add(item)
+                pending.extend(graph[item])
+        self.assertEqual(reachable, set(graph))
         self.assertEqual(len(graph), len(re.findall(r"^\| N?FR-\d{3} ", register, re.M)))
         for file in [*ROOT.glob("*.md"), *docs.rglob("*.md")]:
             for url in re.findall(r"\]\(([^)]+)\)", read(file)):
