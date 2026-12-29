@@ -4,9 +4,9 @@
 | --- | --- |
 | ID | T008 |
 | Type / priority | Local engine slice / P0 |
-| Status | DRAFT |
-| Owner / reviewer | Unassigned / Unassigned |
-| Branch / worktree | ticket/T008 / ../bloom-T008 (planned) |
+| Status | IN_REVIEW |
+| Owner / reviewer | Groups builder / Groups reviewer |
+| Branch / worktree | ticket/T008 / GitHub branch |
 | Parallel wave | C |
 | Prerequisites | Independent PASS and integration of [T002](T002_CONTRACT.md) |
 | Requirement | [NFR-008](../REQUIREMENTS.md) |
@@ -37,8 +37,7 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — pending
-- Commands, inputs, expected and observed results — pending
-- Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — pending assignment
-- Integrated revision and evidence link — pending
+- Baseline 26a8118. Candidate and check results on the ticket/T008 PR. Changes cover store/groups, this ticket and the delegated groups workflow.
+- Run the commands from .github/workflows/groups.yml on Windows x64 in a disposable checkout. Expect native boundary faults and independent FFmpeg and WAV readback to pass with synthetic inputs.
+- The writer accepts preformatted NV12, PCM16 and ordered events on one worker. The caller requests cadence, pause or stop at global tick boundaries. A missing video tick preserves the prior prefix and reports NoVideoTick.
+- No device, performance, physical durability or integrated recovery claim. Independent review and integration pending.
