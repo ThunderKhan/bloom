@@ -36,7 +36,7 @@ try {
         $src = New-Item -ItemType Directory "$dir\$part\src" -Force
         Copy-Item "..\..\core\$part\$part.blood" $src
         Copy-Item "$part-bridge.blood" "$src\bridge.blood"
-        "Package { name: ""bloom_$part"" src: ""src"" caps: [] ffi: Ffi { symbols: [""$symbol""] } }" | Set-Content "$dir\$part\package.blood"
+        "Package { name: ""bloom_$part"", src: ""src"", caps: [], ffi: Ffi { symbols: [""$symbol""] } }" | Set-Content "$dir\$part\package.blood"
         Push-Location "$dir\$part"
         try {
             & $blood check
