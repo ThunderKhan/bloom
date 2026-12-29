@@ -227,4 +227,6 @@ static void exerciseDevices() {
     compare("camera/mic", cam, mic);
     compare("screen/camera", screen, cam);
     compare("screen/mic", screen, mic);
+    compare("camera/mix", cam, mix);
+    compare("mic/mix", mic, mix);
 }

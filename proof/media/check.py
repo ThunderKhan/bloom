@@ -102,20 +102,39 @@ def export(folder):
     check(run("ffprobe", "-v", "error", "-select_streams", "a", "-show_entries",
               "stream=codec_name", "-of", "csv=p=0", target).strip() == b"aac", "expected AAC")
     flashes = inspect(target, 0, 900)
+    drift = pulse_offset(target, flashes)
+    check(within_budget(drift), "AAC offset exceeds 80 ms")
+    print(f"AAC pulse offset {drift / 48:.1f} ms (10 ms bins)")
+    delayed = folder / "delayed.mp4"
+    run(*FF, "-i", target, "-itsoffset", "0.200", "-i", target,
+        "-map", "0:v", "-map", "1:a", "-c", "copy", delayed)
+    check(pulse_offset(delayed, flashes, remux=True) > 3840, "delayed audio was not detected")
+
+
+def pulse_offset(target, flashes, remux=False):
+    # Raw PCM loses its presentation origin. Restore it and reject gaps.
+    timing = json.loads(run(*PROBE, "-select_streams", "a:0", "-show_entries",
+                            "stream=time_base,sample_rate:frame=pts,nb_samples", target))
+    stream = timing["streams"][0]
+    check(stream["time_base"] == "1/48000" and stream["sample_rate"] == "48000",
+          "expected one tick per 48 kHz sample")
+    origin = cursor = int(timing["frames"][0]["pts"])
+    for frame in timing["frames"]:
+        check(int(frame["pts"]) == cursor, "discontinuous AAC timestamps")
+        cursor += int(frame["nb_samples"])
     data = array("h", run(*FF, "-i", target, "-vn", "-ac", "1",
                          "-ar", "48000", "-f", "s16le", "-"))
     if sys.byteorder != "little":
         data.byteswap()
-    check(abs(len(data) - 30 * 48000) <= 1024, "AAC duration")
     onsets = []
     for i in range(0, len(data), 480):
         loud = max(map(abs, data[i:i+480])) > 2500
         if loud and (not onsets or i - onsets[-1] > 12000):
             onsets.append(i)
     check(len(onsets) == len(flashes), "wrong pulse count")
-    drift = max(abs(a - round(b * 48000)) for a, b in zip(onsets, flashes))
-    check(within_budget(drift), "AAC offset exceeds 80 ms")
-    print(f"AAC pulse offset {drift / 48:.1f} ms (10 ms bins)")
+    check(len(data) == cursor - origin, "AAC decoded length")
+    check(abs(len(data) - 30 * 48000) <= (2048 if remux else 1024), "AAC duration outside padding allowance")
+    return max(abs(origin + a - round(b * 48000)) for a, b in zip(onsets, flashes))
 
 
 def main():
