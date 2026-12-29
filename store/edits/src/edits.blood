@@ -1,0 +1,43 @@
+namespace bloom_edits
+
+// One-based cursor over immutable snapshots owned by the caller.
+// Append truncates the redo tail. Zero refuses the whole command.
+@export("edit_cursor")
+pub fn cursor(command: u64, base: u64, revision: u64, at: u64, count: u64) -> u64 {
+    if base != revision || revision == 0 || at == 0 || at > count { return 0 }
+    if command == 1 && at < 18446744073709551615 { return at + 1 }
+    if command == 2 && at > 1 { return at - 1 }
+    if command == 3 && at < count { return at + 1 }
+    0
+}
+
+@export("edit_publish")
+pub fn publish(base: u64, disk: u64) -> u64 {
+    if base != disk || base == 0 || base == 18446744073709551615 { return 0 }
+    base + 1
+}
+
+@export("edit_trim")
+pub fn trim(first: i64, end: i64, sealed: i64) -> u64 {
+    if first >= 0 && first < end && end <= sealed { 1 } else { 0 }
+}
+
+// Input has already resolved ties and live bursts. The opening scene is a cut.
+@export("edit_cue")
+pub fn cue(focus: u64, prior: i64, time: i64, sealed: i64, x: f64, y: f64, diameter: f64) -> u64 {
+    if time < 0 || time >= sealed || time <= prior { return 0 }
+    if !(x >= 0.0 && x <= 1.0 && y >= 0.0 && y <= 1.0) { return 0 }
+    if focus == 1 {
+        if prior >= 0 && time - prior < 1400000 { return 0 }
+    } else {
+        if prior < 0 && time != 0 { return 0 }
+        if prior > 0 && time - prior < 200000 { return 0 }
+        if !(diameter >= 0.12 && diameter <= 0.40) { return 0 }
+    }
+    1
+}
+
+@export("edit_gain")
+pub fn gain(level: f64) -> u64 {
+    if level >= 0.0 && level <= 2.0 { 1 } else { 0 }
+}

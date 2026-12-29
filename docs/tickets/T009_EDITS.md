@@ -4,9 +4,9 @@
 | --- | --- |
 | ID | T009 |
 | Type / priority | Local engine slice / P0 |
-| Status | DRAFT |
-| Owner / reviewer | Unassigned / Unassigned |
-| Branch / worktree | ticket/T009 / ../bloom-T009 (planned) |
+| Status | IN_REVIEW |
+| Owner / reviewer | Edits builder / Edits reviewer |
+| Branch / worktree | ticket/T009 / ../bloom-T009 |
 | Parallel wave | C |
 | Prerequisites | Independent PASS and integration of [T002](T002_CONTRACT.md) |
 | Requirement | [FR-009](../REQUIREMENTS.md) |
@@ -37,8 +37,6 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — pending
-- Commands, inputs, expected and observed results — pending
-- Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — pending assignment
-- Integrated revision and evidence link — pending
+- Baseline 26a8118. Candidate and check results tracked in the ticket/T009 PR.
+- Run `pwsh -NoProfile -File store/edits/windows.ps1` on Windows x64. Expect PASS for synthetic F2 round trip, new history on reopen, undo and branch, malformed edits, locked destination, retry, previous revision and unchanged synthetic source bytes.
+- The host supplies the exclusive lock and verified project, ordered effective events and accepted focus suggestions. No device, application wiring, power-loss guarantee or recovery UI. Independent verdict and integration pending.
