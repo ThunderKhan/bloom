@@ -4,9 +4,9 @@
 | --- | --- |
 | ID | T006 |
 | Type / priority | Local engine slice / P0 |
-| Status | DRAFT |
-| Owner / reviewer | Unassigned / Unassigned |
-| Branch / worktree | ticket/T006 / ../bloom-T006 (planned) |
+| Status | IN_REVIEW |
+| Owner / reviewer | Camera builder / independent Camera reviewer |
+| Branch / worktree | ticket/T006 / ../bloom-T006 |
 | Parallel wave | C |
 | Prerequisites | Independent PASS and integration of [T002](T002_CONTRACT.md) |
 | Requirement | [FR-006](../REQUIREMENTS.md) |
@@ -37,8 +37,8 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — pending
-- Commands, inputs, expected and observed results — pending
+- Baseline e679536d. See the ticket PR for candidate and changed paths.
+- Run the [offline checks](../../shared/README.md) with the local tests. Exact outcomes reside in the PR.
 - Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — pending assignment
+- Risks, blockers and next action — Physical timing and unplug deferred to T018. See [camera notes](../../windows/camera/README.md).
 - Integrated revision and evidence link — pending
