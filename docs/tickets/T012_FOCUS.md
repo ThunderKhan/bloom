@@ -4,9 +4,9 @@
 | --- | --- |
 | ID | T012 |
 | Type / priority | Local engine slice / P0 |
-| Status | DRAFT |
-| Owner / reviewer | Unassigned / Unassigned |
-| Branch / worktree | ticket/T012 / ../bloom-T012 (planned) |
+| Status | IN_REVIEW |
+| Owner / reviewer | Focus builder / Focus reviewer |
+| Branch / worktree | ticket/T012 / GitHub branch |
 | Parallel wave | C |
 | Prerequisites | Independent PASS and integration of [T002](T002_CONTRACT.md) |
 | Requirement | [FR-012](../REQUIREMENTS.md) |
@@ -37,8 +37,7 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — pending
-- Commands, inputs, expected and observed results — pending
-- Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — pending assignment
-- Integrated revision and evidence link — pending
+- Baseline 26a8118. Candidate and review tracked in the T012 PR. Run [core checks](../../shared/README.md) inside core/focus.
+- T018 supplies physical Win32 desktop coordinates for opted-in clicks, current gate state and display-relative DIPs for deliberate marks. Filter before recording. Use positive increasing IDs across the take and active microseconds.
+- Resolve after stop. Save the resulting effective list through T009. Always supply the saved list on reopen, even when empty. T013 owns the zoom curve. No global hooks or file I/O here.
+- Integration pending.
