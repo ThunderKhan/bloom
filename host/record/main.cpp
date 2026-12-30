@@ -104,11 +104,11 @@ public:
         if (!strip.prepare(false)) return 0;
         auto routes=strip.availability();
         if (!routes.ready(true,true)) { strip.close(); return 0; }
-        auto help=routes.help()+L"\n\nBloom records the full display and all enabled sources even when hidden. "
-            L"The strip stays hidden until exclusion is verified.\n"
-            L"After closing this message, test Stop within 30 seconds to start the countdown. "
+        auto help=routes.help()+L"\n\nBloom records the entire screen and every source you enabled, even when hidden. "
+            L"Use the tray icon or keyboard shortcuts during recording.\n"
+            L"\nSelect OK, then test Stop within 30 seconds to start the countdown. "
             L"Double-click the tray icon or press Ctrl+Alt+S if available. Escape cancels.";
-        if(MessageBoxW(panel,help.c_str(),L"Check Stop before recording",MB_OKCANCEL)!=IDOK ||
+        if(MessageBoxW(panel,help.c_str(),L"Try the stop shortcut",MB_OKCANCEL)!=IDOK ||
            !valid(s)) { strip.close(); return 0; }
         job=std::make_unique<Job>(owner,std::move(in));
         testing=true; testedTray=testedKey=cancelled=false;
