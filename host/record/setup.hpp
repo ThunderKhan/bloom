@@ -319,7 +319,9 @@ public:
         auto& channel = control == CAMERA ? video : control == MIC ? input : output;
         auto& key = control == CAMERA ? cameraLink : control == MIC ? micId : mixId;
         closePreview(channel.token);
+        const auto epoch=topology;
         key = chooseDevice(owner, control);
+        if (epoch!=topology) return 0;
         if (key.empty()) return 0;
         channel.token = ++serial;
         channel.state = 0;
@@ -336,7 +338,7 @@ public:
         });
         auto deadline = GetTickCount64() + 10000;
         waitFor([&] { return channel.state != 0 || GetTickCount64() >= deadline; });
-        if (channel.state == 1) return channel.token;
+        if (epoch==topology && channel.state == 1) return channel.token;
         closePreview(channel.token);
         return 0;
     } catch (...) { return 0; }

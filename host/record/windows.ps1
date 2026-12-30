@@ -46,8 +46,8 @@ try {
         } finally { Pop-Location }
     }
     & rc.exe /nologo /fo "$dir\start.res" ..\..\ui\start\start.rc
-    & cl.exe /nologo /std:c++20 /EHsc /W4 /O2 /DUNICODE /D_UNICODE /DNOMINMAX "/I$dir" main.cpp "$dir\start.res" "$dir\record_session.lib" "$dir\record_clock.lib" "$dir\record_focus.lib" d3d11.lib user32.lib gdi32.lib shell32.lib uuid.lib dxgi.lib ksuser.lib propsys.lib wtsapi32.lib mf.lib mfplat.lib mfreadwrite.lib mfuuid.lib ole32.lib oleaut32.lib windowsapp.lib "/Fo$dir\main.obj" "/Fe$dir\BloomRecord.exe"
-    & cl.exe /nologo /std:c++20 /EHsc /W4 /O2 /DUNICODE /D_UNICODE /DNOMINMAX "/I$dir" test.cpp "$dir\record_session.lib" "$dir\record_clock.lib" "$dir\record_focus.lib" d3d11.lib user32.lib gdi32.lib shell32.lib uuid.lib dxgi.lib ksuser.lib propsys.lib wtsapi32.lib mf.lib mfplat.lib mfreadwrite.lib mfuuid.lib ole32.lib oleaut32.lib windowsapp.lib "/Fo$dir\test.obj" "/Fe$dir\host.exe"
+    & cl.exe /nologo /std:c++20 /EHsc /W4 /O2 /DUNICODE /D_UNICODE "/I$dir" main.cpp "$dir\start.res" "$dir\record_session.lib" "$dir\record_clock.lib" "$dir\record_focus.lib" d3d11.lib user32.lib gdi32.lib shell32.lib uuid.lib dxgi.lib ksuser.lib propsys.lib wtsapi32.lib mf.lib mfplat.lib mfreadwrite.lib mfuuid.lib ole32.lib oleaut32.lib windowsapp.lib "/Fo$dir\main.obj" "/Fe$dir\BloomRecord.exe"
+    & cl.exe /nologo /std:c++20 /EHsc /W4 /O2 /DUNICODE /D_UNICODE "/I$dir" test.cpp "$dir\record_session.lib" "$dir\record_clock.lib" "$dir\record_focus.lib" d3d11.lib user32.lib gdi32.lib shell32.lib uuid.lib dxgi.lib ksuser.lib propsys.lib wtsapi32.lib mf.lib mfplat.lib mfreadwrite.lib mfuuid.lib ole32.lib oleaut32.lib windowsapp.lib "/Fo$dir\test.obj" "/Fe$dir\host.exe"
     & "$dir\host.exe" $dir.FullName
     python check.py $dir.FullName
     if ($OutputDirectory) {

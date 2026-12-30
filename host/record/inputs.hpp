@@ -100,6 +100,23 @@ struct Interval {
         auto r=audioInput.poll(sink,stop);
         need(r==audio::Status::ok,r==audio::Status::overflow?Fault::Overload:Fault::DeviceLost);
     }
+    // Wait for the endpoint packet spanning the fixed stop instant. Never pass
+    // samples from a later packet to the writer or fabricate missing coverage.
+    bool covered(Time end) const {
+        const Time target=tick(end,48000);
+        for (int i=0;i<2;++i) {
+            if (!(i?in.selection.mix:in.selection.mic)) continue;
+            if (pcm[i].first+Time(pcm[i].queue.size())<target) return false;
+        }
+        return true;
+    }
+    void drain(Time wall,Time end) {
+        const auto deadline=GetTickCount64()+125;
+        while(!covered(end) && GetTickCount64()<deadline) { poll(); Sleep(2); }
+        if (covered(end)) audioInput.close();
+        else poll(wall);
+        need(covered(end),Fault::DeviceLost);
+    }
     void close() {
         screen.request_stop(); cameraWorker.request_stop();
         audioInput.close();

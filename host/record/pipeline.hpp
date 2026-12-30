@@ -17,7 +17,7 @@ public:
         groupStart(cursor),camera(src.in.selection.camera!=0) {
         for(int i=0;i<=int(camera);++i) {
             int n=i?1280*720:1920*1080;
-            auto b=std::make_shared<Bytes>(n*3/2,128);
+            auto b=std::make_shared<Bytes>(n*3/2,BYTE(128));
             memset(b->data(),16,n);
             black[i]=b;
         }

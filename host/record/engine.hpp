@@ -70,7 +70,7 @@ inline Picture convert(const BYTE* src, int pitch, int w, int h, bool camera) {
     int dw=std::min(W,H*w/h)&~1,dh=std::min(H,W*h/w)&~1;
     need(dw && dh,Fault::Unsupported);
     int x0=((W-dw)/2)&~1,y0=((H-dh)/2)&~1;
-    auto bytes=std::make_shared<Bytes>(W*H*3/2,128);
+    auto bytes=std::make_shared<Bytes>(W*H*3/2,BYTE(128));
     auto dst=bytes->data();
     memset(dst,16,W*H);
     for (int y=0;y<dh;y+=2) for (int x=0;x<dw;x+=2) {

@@ -36,6 +36,13 @@ class App final : public Setup {
         if (job->done) {
             job->worker.join();
             strip.close();
+            if (panel && IsWindow(panel)) {
+                job.reset();
+                testing=cancelled=running=false;
+                setup.update({1,3,start::Phase::idle,0,L"Start cancelled or device unavailable. Select sources again."});
+                ShowWindow(panel,SW_SHOW);
+                return;
+            }
             auto text=job->errorCode()?L"Recording stopped early. Verified seconds: ":L"Recording saved. Seconds: ";
             auto message=text+std::to_wstring(job->saved/1000000)+L"\n"+job->in.folder.wstring();
             if(job->errorCode()) message+=L"\nKeep the folder for recovery. Check devices and free space.";

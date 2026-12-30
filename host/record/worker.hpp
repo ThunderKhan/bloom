@@ -58,18 +58,30 @@ struct Job {
             in.bounds.right-in.bounds.left,in.bounds.bottom-in.bounds.top)) pipeline.event(*e);
     }
 
+    bool stopPending() {
+        std::lock_guard lock(gate);
+        return std::any_of(commands.begin(),commands.end(),[](auto r){return r.command==live::Command::Stop;});
+    }
     bool capture(Writer& writer) {
+        inspect();
+        if (stopPending()) { session.apply(Stop); return false; }
         Interval src(in,session.v[5]);
         src.open();
         Time deadline=now()+10000000;
         while (!src.primed()) {
             inspect(); src.check(); writer.check();
+            if (stopPending()) { session.apply(Stop); return false; }
             need(now()<deadline,Fault::DeviceLost);
             Sleep(4);
         }
         Pipeline pipeline(writer,src);
+        if (stopPending()) { session.apply(Stop); return false; }
         src.armAudio();
-        while (now()<src.origin) { inspect(); src.poll(); Sleep(2); }
+        while (now()<src.origin) {
+            inspect();
+            if (stopPending()) { session.apply(Stop); return false; }
+            src.poll(); Sleep(2);
+        }
         inspect();
         session.apply(Started);
         notify();
@@ -87,7 +99,7 @@ struct Job {
                     session.apply(pause?Pause:Stop);
                     if(!pause) notify();
                     src.screen.request_stop(); src.cameraWorker.request_stop();
-                    src.poll(wall);
+                    src.drain(wall,time);
                     src.close();
                     pipeline.pump(time,pause?End::Pause:End::Stop);
                     if(pause) {

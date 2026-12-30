@@ -11,14 +11,14 @@ void sessionGuards() {
     s.apply(Configure);
     s.apply(Start);
     s.apply(Cancel);
-    assert(!s.v[7] && !s.send(Started));
+    assert(!s.v[7] && !s.send(Op::Started));
     for (auto f:{Fault::Permission,Fault::DeviceLost,Fault::Overload}) {
         Session t;
         t.v[7]=1;
         t.apply(Configure);
         t.apply(Start);
         t.apply(Begin);
-        t.apply(Started);
+        t.apply(Op::Started);
         assert(!t.point(false,2,2,1920,1080));
         t.apply(Tick,5100000);
         if (f==Fault::Permission) t.apply(Lock); else t.apply(Lost,int(f));
@@ -55,7 +55,7 @@ void exercise(const std::filesystem::path& folder) {
     assert(screen->front()==16 && (*screen)[960]>=234 && (*camera)[640]==16);
     for(int part=0;part<2;++part) {
         if (part) s.apply(Resume);
-        s.apply(Started);
+        s.apply(Op::Started);
         auto snapshot=s.snapshot();
         assert(snapshot.screen && snapshot.camera && snapshot.mic && snapshot.mix);
         Interval src(in,s.v[5]);
