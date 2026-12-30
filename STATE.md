@@ -2,7 +2,7 @@
 
 [Foundation PR](https://github.com/ThunderKhan/bloom/pull/1) merged at 1dcc2346e06e1c9516efc79044800c31631e8738. Shared contract and isolated core work. No application or installer. [T000](https://github.com/ThunderKhan/bloom/pull/2) covers only the Windows x64 ABI. Windows 11 desktop certification remains outstanding. [T001](https://github.com/ThunderKhan/bloom/pull/3) passed the synthetic gate. The owner deferred physical verification to T018. No real-device pass has been recorded. See the [index](docs/01_INDEX.md).
 
-Wave C has thirteen tested modules. The shared renderer (T019) passed synthetic integration. Remaining work includes MP4 delivery (T016), recovery (T017) and recorder integration (T018). Preserve the T018 attended Windows 11 gate. T005 requires a separate explicit numbered monitor confirmation after the system picker. No real frame has passed from a capture adapter into the editor. Core test inputs and expected results are in the [verification guide](shared/README.md).
+Wave C has fifteen tested modules including synthetic rendering, delivery and recovery. Recorder integration is in draft. Preserve the T018 attended Windows 11 gate. T005 requires a separate explicit numbered monitor confirmation after the system picker. No real frame has passed from a capture adapter into the editor. Core test inputs and expected results are in the [verification guide](shared/README.md).
 
 Trace source d1f303376587315f7f5e95c31d3fb66ea7a13cae. Expected .agents Git tree 3d3ef0ac35cb4d0e0804765c8869a7c1f007155d with 1,366 tracked files. Verify with git rev-parse HEAD:.agents and git ls-files .agents. Keep upstream internal references unchanged.
 
@@ -27,9 +27,9 @@ Only the integration coordinator edits this ledger. Assignment, evidence, blocke
 | [T013](docs/tickets/T013_FRAME.md) | DONE | Frame builder | Frame reviewer | ticket/T013 | [Windows checks](https://github.com/ThunderKhan/bloom/actions/runs/52492965992) | [PR #9](https://github.com/ThunderKhan/bloom/pull/9) 486d2fb |
 | [T014](docs/tickets/T014_MIX.md) | DONE | Mix builder | Mix reviewer | ticket/T014 | [Windows checks](https://github.com/ThunderKhan/bloom/actions/runs/52546217675) | [PR #16](https://github.com/ThunderKhan/bloom/pull/16) f71f65a |
 | [T015](docs/tickets/T015_TIMELINE.md) | DONE | Timeline builder | Timeline reviewer | ticket/T015 | [Windows checks](https://github.com/ThunderKhan/bloom/actions/runs/52603439921) | [PR #24](https://github.com/ThunderKhan/bloom/pull/24) bae31bf |
-| [T016](docs/tickets/T016_EXPORT.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
-| [T017](docs/tickets/T017_RECOVER.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
-| [T018](docs/tickets/T018_RECORD.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
+| [T016](docs/tickets/T016_EXPORT.md) | DONE | Export builder | Export reviewer | ticket/T016 | [Windows checks](https://github.com/ThunderKhan/bloom/actions/runs/52681955274) | [PR #27](https://github.com/ThunderKhan/bloom/pull/27) 1916b77 |
+| [T017](docs/tickets/T017_RECOVER.md) | DONE | Recovery builder | Recovery reviewer | ticket/T017 | [Windows checks](https://github.com/ThunderKhan/bloom/actions/runs/52681992912) | [PR #28](https://github.com/ThunderKhan/bloom/pull/28) 08586d9 |
+| [T018](docs/tickets/T018_RECORD.md) | BLOCKED | Recorder builder | Recorder reviewer | ticket/T018 | Attended Windows 11 trial required | [Draft #26](https://github.com/ThunderKhan/bloom/pull/26) |
 | [T019](docs/tickets/T019_RENDER.md) | DONE | Render builder | Render reviewer | ticket/T019 | [Windows checks](https://github.com/ThunderKhan/bloom/actions/runs/52603038461) | [PR #21](https://github.com/ThunderKhan/bloom/pull/21) 32bb0bb |
 | [T020](docs/tickets/T020_STUDIO.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
 | [T021](docs/tickets/T021_PRIVACY.md) | DRAFT | Unassigned | Unassigned | Pending | None | Pending |
