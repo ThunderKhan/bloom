@@ -91,12 +91,15 @@ struct Video {
     std::mutex guard;
     std::deque<std::pair<Time,Picture>> frames;
     Picture previous;
-    Time oldest=0, last=-1, start=0, offset=0;
+    Time oldest=0, last=-1, start=0, offset=0, nextWall=-1;
     void arm(Time origin,Time activeStart) {
         std::lock_guard lock(guard);
         frames.clear();
         start=origin; offset=activeStart;
         oldest=origin;
+        previous.reset();
+        dropped=0;
+        nextWall=start+(pts(tick(offset,30))-offset);
     }
     int dropped=0;
     void push(Time time,Picture pic) {
@@ -111,11 +114,23 @@ struct Video {
             frames.back()={time,std::move(pic)};
             return;
         }
-        if (frames.size()==3) { ++dropped; frames.pop_front(); }
+        if (frames.size()==3) {
+            // A full queue proves the front bucket is closed. If it is already
+            // due, promote it to the repeat slot without allocating a fourth
+            // queued picture. Never expose a future picture to the consumer.
+            if (frames.front().first<=nextWall)
+                previous=std::move(frames.front().second);
+            else ++dropped;
+            frames.pop_front();
+        }
         frames.emplace_back(time,std::move(pic));
     }
     Picture at(Time time,Time origin) {
         std::lock_guard lock(guard);
+        if (nextWall>=0) {
+            need(time==nextWall);
+            nextWall=start+(pts(tick(time-start+offset,30)+1)-offset);
+        }
         while (!frames.empty() && frames.front().first<=time) {
             if (frames.front().first>=origin) previous=frames.front().second;
             frames.pop_front();
@@ -126,7 +141,7 @@ struct Video {
             need(dropped<=7,Fault::Overload);
             dropped=0; oldest=time;
         }
-        if (!previous && time-origin>1000000) throw Fault::DeviceLost;
+        if (!previous && time-origin>1000000) throw (dropped ? Fault::Overload : Fault::DeviceLost);
         return previous;
     }
 };

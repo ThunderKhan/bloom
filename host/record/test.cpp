@@ -31,22 +31,31 @@ void sessionGuards() {
     assert(!pcm.add(1,sample,2));
     for(int i=0;i<12000;++i) assert(pcm.add(i,sample,2));
     assert(!pcm.add(12000,sample,2));
-    for (int hz:{90,120,144}) {
+    for (int lag:{20000,42000}) for (int hz:{90,120,144}) {
         Video fast;
         fast.arm(1000000,0);
         int i=0;
         for(int frame=0;frame<64;++frame) {
-            auto deadline=pts(frame+1)+20000;
+            auto deadline=pts(frame+1)+lag;
             while(i*1000000LL/hz<=deadline) {
                 fast.push(1000000+i*1000000LL/hz,std::make_shared<Bytes>(1,BYTE(i)));
                 ++i;
             }
+            assert(fast.frames.size()<=3);
             auto result=fast.at(1000000+pts(frame),1000000);
             int expected=int(((pts(frame)+1)*hz-1)/1000000);
             assert(result && result->front()==BYTE(expected));
         }
         assert(!fast.dropped);
     }
+    Video resumed;
+    resumed.arm(2000000,10000);
+    auto due=std::make_shared<Bytes>(1,42);
+    resumed.push(2023333,due);
+    for(int i=2;i<=4;++i)
+        resumed.push(1990000+pts(i),std::make_shared<Bytes>(1,BYTE(i)));
+    assert(resumed.at(2023333,2000000)==due && !resumed.dropped);
+    assert(resumed.at(1990000+pts(2),2000000)->front()==2);
     Video v;
     auto pic=std::make_shared<Bytes>(8);
     for(int i=0;i<16;++i) v.push(1+i*41000,pic);
