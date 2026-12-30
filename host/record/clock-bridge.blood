@@ -1,0 +1,19 @@
+namespace bloom_clock
+
+@export("record_time")
+pub fn record_time(op: i64, a: i64, b: i64, c: i64) -> i64 {
+    if op == 0 {
+        let .Some(us) = counter_us(0,a,b) else { return -1 }
+        return us
+    }
+    if op == 1 {
+        let .Some(us) = tick_us(a,b) else { return -1 }
+        return us
+    }
+    if op == 2 {
+        let .Some(w) = ticks(0,a,b) else { return -1 }
+        return w.end_exclusive
+    }
+    let .Some(t) = active_end(Span { wall_start: a, wall_end: b, active_start: c }) else { return -1 }
+    t
+}

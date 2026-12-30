@@ -4,9 +4,9 @@
 | --- | --- |
 | ID | T018 |
 | Type / priority | Integration / P0 |
-| Status | DRAFT |
-| Owner / reviewer | Unassigned / Unassigned |
-| Branch / worktree | ticket/T018 / ../bloom-T018 (planned) |
+| Status | IN_PROGRESS |
+| Owner / reviewer | Recorder builder / Independent reviewer |
+| Branch / worktree | ticket/T018 / GitHub branch |
 | Parallel wave | D |
 | Prerequisites | Independent PASS and integration of [T003](T003_CLOCK.md), [T004](T004_SESSION.md), [T005](T005_DISPLAY.md), [T006](T006_CAMERA.md), [T007](T007_AUDIO.md), [T008](T008_GROUPS.md), [T010](T010_START.md), [T011](T011_LIVE.md), [T012](T012_FOCUS.md) |
 | Requirement | [FR-018](../REQUIREMENTS.md) |
@@ -39,8 +39,8 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — pending
+- Baseline c2e9e89. Candidate revisions and changed paths on the ticket/T018 pull request.
 - Commands, inputs, expected and observed results — pending
 - Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — pending assignment
+- Risks, blockers and next action — Windows 11 physical evidence outstanding
 - Integrated revision and evidence link — pending
