@@ -43,10 +43,10 @@ struct CheckRow {
             HBITMAP image=CreateCompatibleBitmap(output,r.right,r.bottom);
             if(dc && image) {
                 auto prev=SelectObject(dc,image);
-                self.draw(w,dc,r);
+                self.draw(w,dc,r,GetDpiForWindow(w));
                 BitBlt(output,0,0,r.right,r.bottom,dc,0,0,SRCCOPY);
                 SelectObject(dc,prev);
-            } else if(output) self.draw(w,output,r);
+            } else if(output) self.draw(w,output,r,GetDpiForWindow(w));
             if(image) DeleteObject(image);
             if(dc) DeleteDC(dc);
             if(msg==WM_PAINT) EndPaint(w,&ps);
@@ -58,14 +58,14 @@ struct CheckRow {
             InvalidateRect(w,nullptr,FALSE);
         return result;
     }
-    void draw(HWND w,HDC dc,RECT r) const {
+    void draw(HWND w,HDC dc,RECT r,UINT dpi) const {
         int saved=SaveDC(dc);
         auto state=SendMessageW(w,BM_GETSTATE,0,0);
         bool on=(state&BST_CHECKED)!=0, active=IsWindowEnabled(w);
         bool pushed=active && (state&BST_PUSHED);
         bool focus=(state&BST_FOCUS) && !(SendMessageW(w,WM_QUERYUISTATE,0,0)&UISF_HIDEFOCUS);
-        int row=r.bottom, size=MulDiv(18,GetDpiForWindow(w),96);
-        int inset=(row-size)/2, gap=MulDiv(8,GetDpiForWindow(w),96);
+        int row=r.bottom, size=MulDiv(18,dpi,96);
+        int inset=(row-size)/2, gap=MulDiv(8,dpi,96);
         auto white=RGB(255,255,255), accent=RGB(185,24,72);
         auto ink=active ? (unavailable ? RGB(156,27,48) : RGB(39,35,46)) : RGB(105,100,110);
         int hot=active ? hover.value : 0;

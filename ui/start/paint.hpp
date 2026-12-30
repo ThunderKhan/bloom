@@ -117,7 +117,17 @@ inline void paintBrand(Canvas& canvas, const DRAWITEMSTRUCT& d) {
 
 
 // A layout illustration only. The picker never supplies preview pixels.
-inline void landscape(HDC dc, RECT box) {
+inline void landscape(Canvas& canvas,HDC dc, RECT box) {
+    if (canvas.paint(dc,box,[&](Canvas& c){
+        float w=float(box.right-box.left),h=float(box.bottom-box.top);
+        c.rect(0,0,w,h,0,RGB(250,207,186),0,0);
+        c.circle(w*.72f,h*.30f,(w<h?w:h)*.18f,RGB(255,245,211));
+        c.ridge(w,h,RGB(236,145,130),206,{{180,222},{202,100},{370,149},{580,213},{618,75},{802,124}});
+        c.ridge(w,h,RGB(198,81,97),120,{{185,72},{260,278},{446,237},{568,212},{710,177},{802,195}});
+        c.ridge(w,h,RGB(129,42,76),277,{{200,146},{304,350},{526,262},{642,225},{738,156},{802,167}});
+        c.ridge(w,h,RGB(72,35,62),229,{{165,173},{332,378},{568,337},{678,318},{766,263},{802,280}});
+        c.ridge(w,h,RGB(40,30,49),375,{{125,277},{348,306},{490,369},{608,420},{705,368},{802,334}});
+    })) return;
     int saved=SaveDC(dc);
     IntersectClipRect(dc,box.left,box.top,box.right,box.bottom);
     SetViewportOrgEx(dc,box.left,box.top,nullptr);

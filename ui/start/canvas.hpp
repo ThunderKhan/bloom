@@ -1,5 +1,6 @@
 #pragma once
 #include <windows.h>
+#include <initializer_list>
 #include <d2d1.h>
 #include <wrl/client.h>
 #pragma comment(lib,"d2d1.lib")
@@ -47,6 +48,20 @@ public:
         auto r=D2D1::RoundedRect(D2D1::RectF(x+i,y+i,x+w-i,y+h-i),radius,radius);
         target->FillRoundedRectangle(r,use(fill));
         if(stroke>0) target->DrawRoundedRectangle(r,use(edge),stroke);
+    }
+    void ridge(float w,float h,COLORREF c,int y,const POINT (&points)[6]) {
+        Ptr<ID2D1PathGeometry> path;
+        Ptr<ID2D1GeometrySink> sink;
+        if(FAILED(factory->CreatePathGeometry(path.GetAddressOf())) ||
+           FAILED(path->Open(sink.GetAddressOf()))) return;
+        auto map=[&](POINT p){return D2D1::Point2F(p.x*w/800,p.y*h/450);};
+        sink->BeginFigure(map({0,y}),D2D1_FIGURE_BEGIN_FILLED);
+        for(int i : {0,3})
+            sink->AddBezier(D2D1::BezierSegment(map(points[i]),map(points[i+1]),map(points[i+2])));
+        sink->AddLine(D2D1::Point2F(w,h));
+        sink->AddLine(D2D1::Point2F(0,h));
+        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+        if(SUCCEEDED(sink->Close())) target->FillGeometry(path.Get(),use(c));
     }
     void circle(float x,float y,float radius,COLORREF c) {
         target->FillEllipse(D2D1::Ellipse(D2D1::Point2F(x,y),radius,radius),use(c));
