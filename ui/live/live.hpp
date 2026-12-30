@@ -32,7 +32,7 @@ struct Request {
 // normalized mark position, queues the command and returns without blocking.
 using Submit = bool (*)(void*, Request) noexcept;
 inline constexpr wchar_t keys[] = L"1234PZS";
-inline constexpr const wchar_t* layouts[] = {L"Screen", L"Bubble", L"Presenter", L"Split"};
+inline constexpr const wchar_t* layouts[] = {L"Screen", L"Camera bubble", L"Presenter", L"Side by side"};
 inline constexpr UINT trayMessage = WM_APP + 11;
 inline constexpr int first = 101;
 
@@ -58,7 +58,7 @@ struct Routes {
                (!take.camera || hot[2]) && (!(take.screen && take.camera) || (hot[1] && hot[3]));
     }
     std::wstring help() const {
-        std::wstring line = tray ? L"Right-click tray icon for controls. Double-click to stop." : L"Tray unavailable.";
+        std::wstring line = tray ? L"Right-click Bloom in the system tray for controls. Double-click to stop." : L"Tray unavailable.";
         bool any = false;
         for (int i = 0; i < 7; ++i) {
             if (!hot[i]) {
@@ -71,6 +71,40 @@ struct Routes {
         return line;
     }
 };
+
+// Bloom's six petals at notification-area size. Premultiplied BGRA keeps
+// the silhouette legible on either taskbar theme without a white tile.
+inline HICON flowerIcon(UINT dpi) {
+    int n = GetSystemMetricsForDpi(SM_CXSMICON, dpi);
+    if (n < 8 || n > 128) return nullptr;
+    BITMAPINFO info{};
+    info.bmiHeader = {sizeof(BITMAPINFOHEADER), n, -n, 1, 32, BI_RGB};
+    void* bits{};
+    HBITMAP color = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!color) return nullptr;
+    constexpr POINT centers[] = {{0,-29},{25,-14},{25,14},{0,29},{-25,14},{-25,-14}};
+    for (int y=0; y<n; ++y) for (int x=0; x<n; ++x) {
+        DWORD a=0, r=0, g=0, b=0;
+        for (int i=0; i<16; ++i) {
+            auto u = ((x*4+i%4+.5)*25/n)-50;
+            auto v = ((y*4+i/4+.5)*25/n)-50;
+            bool inside = false;
+            for (auto p : centers)
+                if ((u-p.x)*(u-p.x)+(v-p.y)*(v-p.y) <= 400) inside = true;
+            if (!inside && u*u+v*v>225) continue;
+            bool center = u*u+v*v<=225;
+            a+=255; r+=center?255:227; g+=center?255:50; b+=center?255:101;
+        }
+        static_cast<DWORD*>(bits)[y*n+x] = ((a/16)<<24)|((r/16)<<16)|((g/16)<<8)|(b/16);
+    }
+    BYTE empty[128*16]{};
+    HBITMAP mask = CreateBitmap(n,n,1,1,empty);
+    ICONINFO icon{TRUE,0,0,mask,color};
+    HICON handle = mask ? CreateIconIndirect(&icon) : nullptr;
+    if (mask) DeleteObject(mask);
+    DeleteObject(color);
+    return handle;
+}
 
 struct Tray {
     void* context{};
@@ -89,7 +123,8 @@ struct Tray {
 
 class Strip {
     HWND window{}, buttons[7]{}, status{}, badges{}, timer{}, help{}, preview{};
-    HFONT font{};
+    HFONT font{}, heading{};
+    HICON flower{};
     NOTIFYICONDATAW icon{};
     Tray tray;
     Routes routes{};
@@ -133,8 +168,14 @@ class Strip {
         const wchar_t* labels[] = {layouts[0], layouts[1], layouts[2], layouts[3],
             s.state == State::Paused ? L"Resume" : L"Pause", L"Mark focus", L"\u25a0 Stop"};
         for (int i = 0; i < 7; ++i) {
+            std::wstring name = labels[i];
+            if (routes.hot[i]) {
+                name += L"\tCtrl+Alt+";
+                name += keys[i];
+            }
             UINT flags = MF_STRING | (enabled(i) ? MF_ENABLED : MF_GRAYED);
-            if (!AppendMenuW(menu, flags, first+i, labels[i])) {
+            if (i == static_cast<int>(s.scene)) flags |= MF_CHECKED;
+            if (!AppendMenuW(menu, flags, first+i, name.c_str())) {
                 DestroyMenu(menu);
                 return;
             }
@@ -158,28 +199,34 @@ class Strip {
         if (s.camera) tracks += !paused && s.scene == Scene::Screen ?
             L"Camera still recording   " : L"Camera   ";
         if (s.mic) tracks += L"Mic   ";
-        if (s.mix) tracks += L"Playback";
+        if (s.mix) tracks += L"Computer audio";
         std::wstring line = paused ? L"Paused" : L"Recording";
         line += L"  /  ";
         line += layouts[static_cast<int>(s.scene)];
-        if (confirming) line += L"   Stop to finish, Esc to keep recording";
+        if (confirming) line += L"   Stop to finish or Esc to go back";
         else if (rejected) line += L"   Request refused. Try again.";
         else if (s.fault != Fault::None) {
-            constexpr const wchar_t* reasons[] = {L"", L"Invalid state", L"Permission", L"Unsupported",
-                L"Device lost", L"Disk low", L"Busy", L"Invalid project", L"Stale", L"Overload", L"Encode"};
+            constexpr const wchar_t* reasons[] = {L"", L"Action unavailable", L"Access denied", L"Unsupported input",
+                L"Device disconnected", L"Disk almost full", L"Busy", L"Invalid project", L"Outdated request", L"Overloaded", L"Encoding failed"};
             line += L"   ";
             line += reasons[static_cast<int>(s.fault)];
-            line += L". Stop. Saved " + clockText(s.sealedUs);
+            line += L". Stop now. Saved through " + clockText(s.sealedUs);
         } else if (sent != Command::None || s.pending != Command::None)
-            line += sent == Command::Stop || s.pending == Command::Stop ? L"   Stopping..." : L"   Working...";
+            line += sent == Command::Stop || s.pending == Command::Stop ? L"   Stopping\u2026" : L"   Working\u2026";
 
         SetWindowTextW(timer, clockText(s.elapsedUs).c_str());
         SetWindowTextW(badges, tracks.c_str());
         SetWindowTextW(help, routes.help().c_str());
-        SetWindowTextW(buttons[4], paused ? L"Resume  P" : L"Pause  P");
+
         for (int i = 0; i < 7; ++i) {
             if (!enabled(i) && GetFocus() == buttons[i]) SetFocus(buttons[6]);
             EnableWindow(buttons[i], enabled(i));
+            std::wstring name = i < 4 ? layouts[i] : i == 4 ? (paused ? L"Resume" : L"Pause") :
+                                i == 5 ? L"Mark focus" : L"\u25a0 Stop";
+            if (routes.hot[i]) { name += L"   "; name += keys[i]; }
+            wchar_t current[64]{};
+            GetWindowTextW(buttons[i], current, 64);
+            if (name != current) SetWindowTextW(buttons[i],name.c_str());
         }
         if (line + tracks != last) {
             last = line + tracks;
@@ -187,7 +234,7 @@ class Strip {
             NotifyWinEvent(EVENT_SYSTEM_ALERT, status, OBJID_CLIENT, CHILDID_SELF);
         }
         if (routes.tray) {
-            auto tip = line + L"\n" + tracks + L"\nRight-click for controls";
+            auto tip = L"Bloom  " + line + L"\n" + tracks + L"\nRight-click for controls";
             wcsncpy_s(icon.szTip, tip.c_str(), _TRUNCATE);
             if (!tray.notify(tray.context, NIM_MODIFY, &icon)) routes.tray = false;
         }
@@ -238,34 +285,33 @@ public:
         window = CreateDialogIndirectParamW(GetModuleHandleW(nullptr), &t.dlg, nullptr,
                                             dialog, reinterpret_cast<LPARAM>(this));
         if (!window) return false;
-        SetWindowTextW(window, L"Bloom   /   Shortcuts: Ctrl+Alt + indicated key");
+        SetWindowTextW(window, L"Bloom   /   Shortcuts use Ctrl+Alt and the key shown");
         UINT dpi = GetDpiForWindow(window);
         auto px = [dpi](int x) { return MulDiv(x, dpi, 96); };
-        RECT r{0, 0, px(528), px(208)};
+        RECT r{0, 0, px(568), px(252)};
         AdjustWindowRectExForDpi(&r, t.dlg.style, FALSE, t.dlg.dwExtendedStyle, dpi);
         SetWindowPos(window, nullptr, 0, 0, r.right-r.left, r.bottom-r.top,
                      SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOZORDER);
         font = CreateFontW(-px(14),0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,0,0,L"Segoe UI");
+        heading = CreateFontW(-px(18),0,0,0,FW_SEMIBOLD,0,0,0,DEFAULT_CHARSET,0,0,0,0,L"Segoe UI");
         auto add = [&](int id, const wchar_t* name, int x, int y, int width, int height) {
             bool button = id >= first && id < first + 7;
             auto h = CreateWindowExW(0, button ? L"BUTTON" : L"STATIC", name,
-                WS_CHILD | WS_VISIBLE | (button ? WS_TABSTOP | BS_PUSHBUTTON : SS_NOPREFIX),
+                WS_CHILD | WS_VISIBLE | (button ? WS_TABSTOP | BS_PUSHBUTTON : (SS_NOPREFIX | (id==11 ? SS_RIGHT : 0))),
                 px(x), px(y), px(width), px(height), window, reinterpret_cast<HMENU>(INT_PTR(id)),
                 GetModuleHandleW(nullptr), nullptr);
-            SendMessageW(h, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
+            SendMessageW(h, WM_SETFONT, reinterpret_cast<WPARAM>(id==11 ? heading : font), FALSE);
             return h;
         };
-        status = add(10,L"",8,8,400,40);
-        timer = add(11,L"",408,8,112,24);
-        badges = add(12,L"",8,48,400,24);
-        preview = add(13,L"",424,32,96,54);
-        help = add(14,L"",8,168,512,40);
-        if (!status || !badges || !timer || !help || !preview || !font) { close(); return false; }
-        constexpr const wchar_t* names[] = {L"Screen  1",L"Bubble  2",L"Presenter  3",L"Split  4",
-                                            L"Pause  P",L"Mark focus  Z",L"\u25a0  Stop  S"};
+        status = add(10,L"",16,12,408,40);
+        timer = add(11,L"",432,12,120,24);
+        badges = add(12,L"",16,56,424,40);
+        preview = add(13,L"",456,40,96,54);
+        help = add(14,L"",16,204,536,40);
+        if (!status || !badges || !timer || !help || !preview || !font || !heading) { close(); return false; }
         for (int i = 0; i < 7; ++i) {
-            buttons[i] = i < 4 ? add(first+i,names[i],8+i*130,88,122,32) :
-                                 add(first+i,names[i],8+(i-4)*172,128,164,32);
+            buttons[i] = i < 4 ? add(first+i,L"",16+i*136,104,128,40) :
+                                 add(first+i,L"",16+(i-4)*181,152,174,40);
             if (!buttons[i]) { close(); return false; }
             routes.hot[i] = RegisterHotKey(window, first+i, MOD_CONTROL|MOD_ALT|MOD_NOREPEAT, keys[i]) != 0;
         }
@@ -274,8 +320,9 @@ public:
         icon.uID = 1;
         icon.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         icon.uCallbackMessage = trayMessage;
-        icon.hIcon = LoadIconW(nullptr, MAKEINTRESOURCEW(32512));
-        wcscpy_s(icon.szTip, L"Bloom - preparing");
+        flower = flowerIcon(dpi);
+        icon.hIcon = flower ? flower : LoadIconW(nullptr, MAKEINTRESOURCEW(32512));
+        wcscpy_s(icon.szTip, L"Bloom   /   Preparing to record");
         routes.tray = tray.notify(tray.context, NIM_ADD, &icon) != 0;
         DWORD affinity{};
         routes.excluded = exclusionVerified && SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE)
@@ -326,6 +373,10 @@ public:
             window = nullptr;
         }
         if (font) DeleteObject(font);
+        if (heading) DeleteObject(heading);
+        if (flower) DestroyIcon(flower);
+        heading = nullptr;
+        flower = nullptr;
         font = nullptr;
         routes = {};
         icon = {};

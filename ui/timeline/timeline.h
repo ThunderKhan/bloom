@@ -3,6 +3,9 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#ifdef _MSC_VER
+#pragma comment(linker, "/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
+#endif
 #include <windowsx.h>
 #include <commctrl.h>
 #include <algorithm>
@@ -10,6 +13,8 @@
 #include <cmath>
 #include <cstdint>
 #include <string>
+#include <string_view>
+#include <limits>
 #include <vector>
 #include "ids.h"
 
@@ -19,7 +24,7 @@ using Id = uint64_t;
 using std::wstring;
 using std::to_wstring;
 enum class Layout { Screen, Bubble, Presenter, Split };
-constexpr const wchar_t* layouts[]{L"Screen", L"Bubble", L"Presenter", L"Split"};
+constexpr const wchar_t* layouts[]{L"Screen", L"Camera bubble", L"Presenter", L"Side by side"};
 struct Scene {
     Id id;
     Time us;
@@ -75,13 +80,42 @@ struct Host {
 inline void check(bool ok, const wchar_t* hint) {
     if (!ok) throw hint;
 }
+// Never round a typed cut through floating point. Keep the host contract in
+// microseconds while presenting seconds, including single-microsecond edits.
+inline wstring secondsText(Time us) {
+    wstring text = to_wstring(us / 1000000);
+    auto remainder = us % 1000000;
+    if (remainder) {
+        text += L"." + to_wstring(1000000 + remainder).substr(1);
+        while (text.back() == L'0') text.pop_back();
+    }
+    return text;
+}
+inline Time parseSeconds(std::wstring_view text) {
+    constexpr auto hint = L"Enter seconds with up to six decimal places, for example 2.75.";
+    auto point = text.find(L'.');
+    auto whole = text.substr(0, point);
+    auto fraction = point == text.npos ? std::wstring_view{} : text.substr(point + 1);
+    check(!whole.empty() && (point == text.npos || !fraction.empty()) && fraction.size() <= 6, hint);
+    Time value = 0;
+    auto append = [&](wchar_t c) {
+        check(c >= L'0' && c <= L'9', hint);
+        auto digit = c - L'0';
+        check(value <= (std::numeric_limits<Time>::max() - digit) / 10, L"Time is too large. Check the recording length.");
+        value = value * 10 + digit;
+    };
+    for (auto c : whole) append(c);
+    for (auto c : fraction) append(c);
+    for (auto i = fraction.size(); i < 6; ++i) append(L'0');
+    return value;
+}
 inline void validate(const Draft& d, Time sealed, bool camera) {
     check(d.in >= 0 && d.in < d.out && d.out <= sealed,
           L"Trim start must precede end within the recording.");
     Time last = -200000;
     for (auto& s : d.scenes) {
         check(s.us >= 0 && s.us < sealed && s.us - 200000 >= last,
-              L"Keep scene changes in order, at least 200000 us apart.");
+              L"Keep scene changes in order, at least 0.2 seconds apart.");
         check(camera || s.layout == Layout::Screen, L"No camera in this recording.");
         last = s.us;
     }
@@ -89,7 +123,7 @@ inline void validate(const Draft& d, Time sealed, bool camera) {
     last = -1400000;
     for (auto& z : d.zooms) {
         check(z.us >= 0 && z.us < sealed && z.us - 1400000 >= last,
-              L"Keep zooms in order, at least 1400000 us apart.");
+              L"Keep zooms in order, at least 1.4 seconds apart.");
         while (i + 1 < d.scenes.size() && d.scenes[i+1].us <= z.us) ++i;
         check(d.scenes[i].layout != Layout::Presenter, L"Zoom needs a visible screen.");
         last = z.us;
@@ -149,7 +183,7 @@ class Panel {
         wchar_t wide[64];
         int n = GetDlgItemTextW(win, id, wide, 64);
         char buf[64];
-        const auto hint = L"Enter a valid number. Use whole microseconds and a decimal point for fractions.";
+        const auto hint = L"Enter a number. Use a decimal point for fractions.";
         check(n && n < 63, hint);
         for (int i = 0; i < n; ++i) {
             check(wide[i] < 128, hint);
@@ -159,6 +193,12 @@ class Panel {
         auto r = std::from_chars(buf, buf+n, value);
         check(r.ec == std::errc{} && r.ptr == buf+n && std::isfinite(double(value)), hint);
         return value;
+    }
+    Time readTime(int id) const {
+        wchar_t text[64]{};
+        check(GetWindowTextLengthW(item(id)) < 64, L"Time is too long. Enter seconds, for example 2.75.");
+        GetDlgItemTextW(win, id, text, 64);
+        return parseSeconds(text);
     }
     bool zoom() const { return marker >= view.draft.scenes.size(); }
     size_t zi() const { return marker - view.draft.scenes.size(); }
@@ -181,7 +221,7 @@ class Panel {
     int position(Time us) const { return int(std::round(double(us) / view.sealed * range)); }
     void seek(Time us) {
         play = std::clamp<Time>(us, 0, view.sealed - 1);
-        show(T_CLOCK, play);
+        put(T_CLOCK, secondsText(play) + L" s");
         send(T_RULER, TBM_SETPOS, TRUE, position(play));
         host.seek(play);
         InvalidateRect(item(T_PAD), nullptr, TRUE);
@@ -191,8 +231,8 @@ class Panel {
         pending = false;
         const auto& d = view.draft;
         if (marker >= d.scenes.size() + d.zooms.size()) marker = 0;
-        show(T_IN, d.in);
-        show(T_OUT, d.out);
+        put(T_IN, secondsText(d.in));
+        put(T_OUT, secondsText(d.out));
         send(T_START, TBM_SETPOS, TRUE, position(d.in));
         send(T_END, TBM_SETPOS, TRUE, position(d.out));
         CheckDlgButton(win, T_MOTION, d.motion);
@@ -200,23 +240,23 @@ class Panel {
         for (size_t i = 0; i < d.scenes.size(); ++i) {
             auto& s = d.scenes[i];
             Time end = i+1 < d.scenes.size() ? d.scenes[i+1].us : view.sealed;
-            add(T_MARK, wstring(layouts[int(s.layout)]) + L" " + to_wstring(s.us) +
-                L" - " + to_wstring(end) + L" us");
+            add(T_MARK, wstring(layouts[int(s.layout)]) + L"   " + secondsText(s.us) +
+                L" to " + secondsText(end) + L" s");
         }
         for (auto& z : d.zooms)
-            add(T_MARK, wstring(z.manual ? L"Manual zoom " : L"Click zoom ") +
-                to_wstring(z.us) + L" - " + to_wstring(z.us + std::min<Time>(1400000, view.sealed-z.us)) + L" us");
+            add(T_MARK, wstring(z.manual ? L"Manual zoom   " : L"Click zoom   ") +
+                secondsText(z.us) + L" to " + secondsText(z.us + std::min<Time>(1400000, view.sealed-z.us)) + L" s");
         send(T_MARK, CB_SETCURSEL, marker);
         if (zoom()) {
             auto& z = d.zooms[zi()];
-            show(T_AT, z.us);
+            put(T_AT, secondsText(z.us));
             show(T_X, z.x);
             show(T_Y, z.y);
             put(T_SIZE, L"");
             send(T_LAYOUT, CB_SETCURSEL, WPARAM(-1));
         } else {
             auto& s = d.scenes[marker];
-            show(T_AT, s.us);
+            put(T_AT, secondsText(s.us));
             show(T_X, s.x);
             show(T_Y, s.y);
             show(T_SIZE, s.diameter);
@@ -232,7 +272,7 @@ class Panel {
         enableFields();
         filling = false;
         seek(play);
-        announce(view.dirty ? L"Unsaved edits" : L"No unsaved edits");
+        announce(view.dirty ? L"Unsaved changes. Press Ctrl+S to save." : L"All changes saved");
     }
     bool submit(Op op, Draft d = {}) {
         View reply{};
@@ -266,22 +306,22 @@ class Panel {
     bool apply() {
         if (!pending) return true;
         auto d = view.draft;
-        d.in = read<Time>(T_IN);
-        d.out = read<Time>(T_OUT);
+        d.in = readTime(T_IN);
+        d.out = readTime(T_OUT);
         d.motion = IsDlgButtonChecked(win, T_MOTION) == BST_CHECKED;
         auto coords = [&](auto& c) {
             c.x = read<double>(T_X);
             c.y = read<double>(T_Y);
-            check(c.x >= 0 && c.x <= 1 && c.y >= 0 && c.y <= 1, L"Center must be in 0 to 1.");
+            check(c.x >= 0 && c.x <= 1 && c.y >= 0 && c.y <= 1, L"Enter a center position between 0 and 1.");
         };
         if (zoom()) {
             auto z = d.zooms[zi()];
-            z.us = read<Time>(T_AT);
+            z.us = readTime(T_AT);
             coords(z);
             if (z != d.zooms[zi()]) replaceZoom(d.zooms, zi(), z, view.sealed);
         } else {
             auto& s = d.scenes[marker];
-            if (marker) s.us = read<Time>(T_AT);
+            if (marker) s.us = readTime(T_AT);
             s.layout = Layout(send(T_LAYOUT, CB_GETCURSEL));
             if (bubble()) {
                 coords(s);
@@ -307,7 +347,7 @@ class Panel {
         if (filling) return;
         if (code == EN_CHANGE || (code == CBN_SELCHANGE && id == T_LAYOUT) ||
             (code == BN_CLICKED && (id == T_MOTION || id == T_MUTE))) {
-            if (!pending) announce(L"Apply or reset fields to change selection.");
+            if (!pending) announce(L"Apply or reset your changes before selecting another scene or track.");
             pending = true;
             enableFields();
             return;
@@ -362,7 +402,7 @@ class Panel {
             if (selected == marker) seek(t);
             else { marker = selected; play = t; fill(); }
         } else if (id == T_LEVEL) show(T_GAIN, double(pos)/100);
-        else show(id == T_START ? T_IN : T_OUT, t);
+        else put(id == T_START ? T_IN : T_OUT, secondsText(t));
     }
 
     RECT area() const {
@@ -457,7 +497,11 @@ public:
             add(T_LAYOUT, layout);
             if (!view.camera) break;
         }
-        for (auto& a : view.draft.audio) add(T_TRACK, a.mic ? L"Microphone" : L"Playback");
+        for (auto& a : view.draft.audio) add(T_TRACK, a.mic ? L"Microphone" : L"Computer audio");
+        if (view.draft.audio.empty()) {
+            add(T_TRACK, L"No audio");
+            send(T_TRACK, CB_SETCURSEL, 0);
+        }
         play = view.draft.in;
         marker = sceneAt(view.draft, play);
         fill();
@@ -485,8 +529,8 @@ public:
     }
     bool canClose() {
         return canClose([&] {
-            return MessageBoxW(GetAncestor(win, GA_ROOT), L"Save changes before closing?",
-                L"Review", MB_YESNOCANCEL | MB_DEFBUTTON3 | MB_ICONQUESTION);
+            return MessageBoxW(GetAncestor(win, GA_ROOT), L"Save your edits before closing?\n\nChoose No to discard unsaved edits or Cancel to keep editing.",
+                L"Bloom review", MB_YESNOCANCEL | MB_DEFBUTTON3 | MB_ICONQUESTION);
         });
     }
 };

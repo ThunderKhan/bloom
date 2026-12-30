@@ -48,12 +48,88 @@ struct Fake : Host {
     }
 };
 
+// Render real checkbox paths into a memory DC. Binary edges have no
+// intermediate coverage between the solid accent and white background.
+void checkEdges(HWND owner) {
+    Canvas canvas;
+    CheckRow row;
+    row.canvas=&canvas;
+    row.mark.value=100;
+    HWND box=GetDlgItem(owner,CONSENT);
+    HDC screen=GetDC(owner), dc=CreateCompatibleDC(screen);
+    for (int dpi : {96,120,144,192}) {
+        int h=MulDiv(40,dpi,96), glyph=MulDiv(18,dpi,96), start=(h-glyph)/2;
+        HBITMAP image=CreateCompatibleBitmap(screen,h,h);
+        auto old=SelectObject(dc,image);
+        for(int state : {BST_UNCHECKED,BST_CHECKED}) {
+            CheckDlgButton(owner,CONSENT,state);
+            row.draw(box,dc,{0,0,h,h},dpi);
+            int partial=0;
+            for(int y=start;y<start+glyph;++y) for(int x=start;x<start+glyph;++x) {
+                auto pixel=GetPixel(dc,x,y);
+                int green=GetGValue(pixel);
+                if(green>155 && green<250) ++partial;
+            }
+            assert(partial>=glyph/2);
+        }
+        SelectObject(dc,old); DeleteObject(image);
+    }
+    CheckDlgButton(owner,CONSENT,BST_UNCHECKED);
+    DeleteDC(dc); ReleaseDC(owner,screen);
+}
+
+#include <fstream>
+static void shot(HWND w,const char* path="panel.bmp"){ RECT bounds{}; GetClientRect(w,&bounds);
+    RedrawWindow(w,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN|RDW_UPDATENOW);
+    HDC dc=GetDC(w), mem=CreateCompatibleDC(dc);
+    int width=bounds.right,height=bounds.bottom;
+    BITMAPINFO bi{};
+    bi.bmiHeader={sizeof(BITMAPINFOHEADER),width,-height,1,32,BI_RGB};
+    void* bits=nullptr;
+    HBITMAP bm=CreateDIBSection(dc,&bi,DIB_RGB_COLORS,&bits,nullptr,0);
+    SelectObject(mem,bm);
+    PrintWindow(w,mem,PW_CLIENTONLY);
+    GdiFlush();
+    std::ofstream out(path,std::ios::binary);
+    DWORD n=width*height*4;
+    BITMAPFILEHEADER head{0x4d42,n+54,0,0,54};
+    out.write((char*)&head,14).write((char*)&bi,40).write((char*)bits,n);
+    out.close(); DeleteDC(mem); DeleteObject(bm); ReleaseDC(w,dc);
+}
 int main() {
+    DWORD pixels[64*64]{};
+    smoothCorners(pixels,64,64,10);
+    assert(pixels[0]==0xffffff && pixels[32]==0 && pixels[63*64+63]==pixels[0]);
+    bubbleRim(pixels,64,24,24,32,4);
+    assert(pixels[40*64+40]==0 && pixels[40*64+24]==0xffffff);
+    Transition fade;
+    fade.advance(100,10,false);
+    assert(fade.moving() && fade.value==0);
+    fade.advance(100,85,false);
+    assert(fade.value==88);
+    fade.advance(0,85,false);
+    assert(fade.value==88);
+    fade.advance(0,235,false);
+    assert(!fade.moving() && !fade.value);
+    fade.advance(100,235,true);
+    assert(fade.value==100 && !fade.moving());
     Fake host;
     Panel panel(host, "", false);
     HWND w = panel.create();
     assert(w);
+    checkEdges(w);
+    for(int id : {CAMERA,MIC,MIX,CLICKS,MOTION,CONSENT})
+        assert((GetWindowLongW(GetDlgItem(w,id),GWL_STYLE)&BS_TYPEMASK)==BS_AUTOCHECKBOX);
     ShowWindow(w, SW_SHOW);
+    RECT first{},prev{};
+    for(int id:{CAMERA,MIC,MIX,CLICKS}) {
+        RECT r{};
+        GetWindowRect(GetDlgItem(w,id),&r);
+        if(id==CAMERA) first=r;
+        assert(r.left==first.left && r.bottom-r.top==first.bottom-first.top);
+        if(id==MIC || id==MIX) assert(prev.bottom==r.top);
+        prev=r;
+    }
     SetFocus(GetDlgItem(w, PICK));
     auto key = [&](int vk) {
         for (UINT m : {WM_KEYDOWN, WM_KEYUP}) {
@@ -86,6 +162,10 @@ int main() {
         assert(SendMessageW(control, CB_SETCURSEL, i, 0) == i);
         SendMessageW(owner, WM_COMMAND, MAKEWPARAM(id, CBN_SELCHANGE), LPARAM(control));
     };
+    for(int id:{DISPLAY,LAYOUT,DELAY}) {
+        HWND control=GetDlgItem(w,id);
+        assert((GetWindowLongW(control,GWL_STYLE)&3)==CBS_DROPDOWNLIST);
+    }
     assert(!recordable());
     assert(label(STATUS_TEXT).find(L"Choose") != wstring::npos);
     RECT bounds{}, actions{};
@@ -99,26 +179,7 @@ int main() {
     assert(!IsWindowVisible(GetDlgItem(w,DISPLAY)) && IsWindowVisible(GetDlgItem(w,SUMMARY)));
     assert(GetFocus() == GetDlgItem(w, CAMERA));
     for (int i = 0; i < 8; ++i) key(VK_TAB);
-    click(MIC);
-    click(CONSENT);
-    Sleep(175); SendMessageW(w,WM_TIMER,2,0);
-    ShowWindow(GetDlgItem(w,OPEN_PROJECT),SW_HIDE);
-    SetFocus(GetDlgItem(w,RECORD_TAKE));
-    RedrawWindow(w,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN|RDW_UPDATENOW);
-    HDC dc=GetDC(w), mem=CreateCompatibleDC(dc);
-    int width=bounds.right,height=bounds.bottom;
-    BITMAPINFO bi{};
-    bi.bmiHeader={sizeof(BITMAPINFOHEADER),width,-height,1,32,BI_RGB};
-    void* bits=nullptr;
-    HBITMAP bm=CreateDIBSection(dc,&bi,DIB_RGB_COLORS,&bits,nullptr,0);
-    SelectObject(mem,bm);
-    PrintWindow(w,mem,PW_CLIENTONLY);
-    GdiFlush();
-    std::ofstream out("panel.bmp",std::ios::binary);
-    DWORD n=width*height*4;
-    BITMAPFILEHEADER head{0x4d42,n+54,0,0,54};
-    out.write((char*)&head,14).write((char*)&bi,40).write((char*)bits,n);
-    return 0;
+    click(MIC); click(CONSENT); Sleep(175); SendMessageW(w,WM_TIMER,2,0); ShowWindow(GetDlgItem(w,OPEN_PROJECT),SW_HIDE); SetFocus(GetDlgItem(w,RECORD_TAKE)); shot(w); click(RECORD_TAKE); panel.update({1,1,Phase::arming,3}); shot(w,"count.bmp"); return 0;
     key(VK_TAB);
     key(VK_TAB);
     space(RECORD_TAKE);
@@ -146,6 +207,7 @@ int main() {
     space(CAMERA);
     UpdateWindow(GetDlgItem(w, PREVIEW));
     assert(host.frames && host.previews == 1);
+    assert(label(VIEW_LABEL).find(L"separately")!=wstring::npos);
     host.deny = true;
     click(MIC);
     click(CONSENT);
@@ -198,7 +260,7 @@ int main() {
     for (int id : {CAMERA, MIC, MIX, CLICKS, CONSENT})
         assert(IsDlgButtonChecked(w, id) && !IsWindowEnabled(GetDlgItem(w, id)));
     assert(s.scene == Scene::presenter && SendDlgItemMessageW(w, LAYOUT, CB_GETCURSEL, 0, 0) == 2);
-    assert(label(SUMMARY) == L"Display 2 (1920 x 1080) + camera + microphone + computer audio + clicks");
+    assert(label(SUMMARY) == L"Display 2  /  Camera  /  Microphone  /  Computer audio  /  Click positions");
     panel.update({2, 2, Phase::idle, 0, L"Permission denied"});
     assert(label(STATUS_TEXT) == L"Permission denied");
     assert(!IsWindowVisible(GetDlgItem(w,SUMMARY)) && IsWindowVisible(GetDlgItem(w,SCREEN_TITLE)));

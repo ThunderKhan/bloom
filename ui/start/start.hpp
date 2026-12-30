@@ -172,7 +172,7 @@ class Panel {
                 index(DISPLAY)<0 ? L"Select the matching display number." : L"Confirm the display number to continue.");
         else if (!enough()) status(L"Change folder to save on another drive.");
         else if (!checked(CONSENT)) status(L"Check the box above to confirm your choices.");
-        else status(L"Ready to check the stop shortcut.");
+        else status(L"Next, test how to stop recording.");
     }
     void meters() {
         if (take.camera && !session) InvalidateRect(item(PREVIEW), nullptr, FALSE);
@@ -335,7 +335,7 @@ class Panel {
         SetDlgItemTextW(window,CONFIRM,L"Confirm screen");
         SetDlgItemTextW(window,VIEW_LABEL,session ? L"Preview paused while you test Stop" :
             denied(CAMERA) ? L"Camera unavailable" :
-            !take.camera ? take.display ? L"Layout preview. Your desktop stays hidden here." : L"Choose a screen to preview its layout." :
+            !take.camera ? take.display ? L"Layout preview only. No screen capture yet." : L"Your screen layout will appear here." :
             take.scene==Scene::screen ? L"Screen layout. Camera records separately." :
             take.scene==Scene::presenter ? L"Camera preview for presenter mode" :
             L"Layout preview with your camera");
@@ -364,11 +364,11 @@ class Panel {
             L" available. Shared folders may expose recordings.";
         SetDlgItemTextW(window, SPACE_LEFT, capacity.c_str());
         wstring summary = choices.empty() ? L"No display selected" : L"Display confirmation pending";
-        for (auto& d : choices) if (take.display && d.id == take.display) summary = d.label();
-        if (take.camera) summary += L" + camera";
-        if (take.mic) summary += L" + microphone";
-        if (take.mix) summary += L" + computer audio";
-        if (take.clicks) summary += L" + clicks";
+        for (auto& d : choices) if (take.display && d.id == take.display) summary = L"Display " + to_wstring(d.number);
+        if (take.camera) summary += L"  /  Camera";
+        if (take.mic) summary += L"  /  Microphone";
+        if (take.mix) summary += L"  /  Computer audio";
+        if (take.clicks) summary += L"  /  Click positions";
         SetDlgItemTextW(window, SUMMARY, summary.c_str());
         meters();
     }

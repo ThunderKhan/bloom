@@ -18,10 +18,32 @@ jobs:
           rc /nologo start.rc || exit /b 1
           cl /nologo /std:c++20 /EHsc /W4 test.cpp start.res user32.lib gdi32.lib || exit /b 1
           test.exe || exit /b 1
+          cd ..\live
+          cl /nologo /std:c++20 /EHsc test.cpp user32.lib shell32.lib gdi32.lib || exit /b 1
+          test.exe || exit /b 1
+          cd ..\timeline
+          rc /nologo timeline.rc || exit /b 1
+          cl /nologo /std:c++20 /EHsc test.cpp timeline.res user32.lib gdi32.lib comctl32.lib ole32.lib oleaut32.lib oleacc.lib uuid.lib || exit /b 1
+          test.exe || exit /b 1
       - shell: pwsh
         run: |
           Add-Type -AssemblyName System.Drawing
           $img=[Drawing.Bitmap]::FromFile("$pwd/ui/start/panel.bmp")
           $img.Save("$pwd/panel.png", [Drawing.Imaging.ImageFormat]::Png)
           $data=[Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd/panel.png"))
-          for ($i=0;$i -lt $data.Length;$i+=2048) { Write-Host ("PANELPNG"+$data.Substring($i,[Math]::Min(2048,$data.Length-$i))) }
+          for ($i=0;$i -lt $data.Length;$i+=2048) { Write-Host ("startPNG"+$data.Substring($i,[Math]::Min(2048,$data.Length-$i))) }
+
+          $img=[Drawing.Bitmap]::FromFile("$pwd/ui/live/panel.bmp")
+          $img.Save("$pwd/panel.png", [Drawing.Imaging.ImageFormat]::Png)
+          $data=[Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd/panel.png"))
+          for ($i=0;$i -lt $data.Length;$i+=2048) { Write-Host ("livePNG"+$data.Substring($i,[Math]::Min(2048,$data.Length-$i))) }
+
+          $img=[Drawing.Bitmap]::FromFile("$pwd/ui/timeline/panel.bmp")
+          $img.Save("$pwd/panel.png", [Drawing.Imaging.ImageFormat]::Png)
+          $data=[Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd/panel.png"))
+          for ($i=0;$i -lt $data.Length;$i+=2048) { Write-Host ("timelinePNG"+$data.Substring($i,[Math]::Min(2048,$data.Length-$i))) }
+
+          $img=[Drawing.Bitmap]::FromFile("$pwd/ui/start/count.bmp")
+          $img.Save("$pwd/panel.png", [Drawing.Imaging.ImageFormat]::Png)
+          $data=[Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd/panel.png"))
+          for ($i=0;$i -lt $data.Length;$i+=2048) { Write-Host ("countPNG"+$data.Substring($i,[Math]::Min(2048,$data.Length-$i))) }

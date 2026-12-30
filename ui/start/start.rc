@@ -13,7 +13,7 @@ BEGIN
     COMBOBOX DISPLAY, 88, 39, 152, 120, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     PUSHBUTTON "Confirm screen", CONFIRM, 248, 38, 94, 21
     LTEXT "Which screen do you want to record?", SCREEN_TITLE, 18, 36, 322, 13
-    LTEXT "Everything on the screen is visible, including notifications.", SCREEN_HINT, 18, 49, 322, 13
+    LTEXT "Bloom records the whole screen, including notifications.", SCREEN_HINT, 18, 49, 322, 13
     LTEXT "", SUMMARY, 18, 36, 322, 13, SS_ENDELLIPSIS
     CONTROL "Layout preview", PREVIEW, "Static", SS_OWNERDRAW, 18, 70, 224, 112
     LTEXT "Layout preview", VIEW_LABEL, 18, 185, 224, 13
