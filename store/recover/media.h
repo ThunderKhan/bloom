@@ -23,6 +23,18 @@ inline void video(const File& f, UINT32 width, UINT32 height, Tick count) {
     need(count > 0 && count <= 150 && f.size() <= 128*1024*1024, Reason::Media);
     com_ptr<IMFSourceReader> reader;
     ok(MFCreateSourceReaderFromURL(f.path.c_str(), nullptr, reader.put()));
+    // MP4 movie timescales may quantize the total to milliseconds. Allow
+    // one millisecond (10,000 units of 100 ns), well below one 30 Hz tick.
+    constexpr Tick tolerance = 10000;
+    const Tick end = count*10000000/30;
+    PROPVARIANT duration{};
+    auto hr = reader->GetPresentationAttribute(MF_SOURCE_READER_MEDIASOURCE,
+                                                MF_PD_DURATION, &duration);
+    bool matches = SUCCEEDED(hr) && duration.vt == VT_UI8 &&
+        duration.uhVal.QuadPart >= UINT64(end-tolerance) &&
+        duration.uhVal.QuadPart <= UINT64(end+tolerance);
+    PropVariantClear(&duration);
+    need(matches, Reason::Media);
     com_ptr<IMFMediaType> type;
     need(reader->GetNativeMediaType(1,0,type.put()) == MF_E_INVALIDSTREAMNUMBER, Reason::Media);
     ok(reader->GetNativeMediaType(0,0,type.put()));
@@ -49,6 +61,11 @@ inline void video(const File& f, UINT32 width, UINT32 height, Tick count) {
         }
         Tick target = i*10000000/30;
         need(sample && time >= target-1000 && time <= target+1000, Reason::Media);
+        if (i+1 == count) {
+            Tick span{};
+            ok(sample->GetSampleDuration(&span));
+            need(span >= end-time-tolerance && span <= end-time+tolerance, Reason::Media);
+        }
         ok(sample->GetTotalLength(&length));
         need(length >= width*height*3/2, Reason::Media);
     }

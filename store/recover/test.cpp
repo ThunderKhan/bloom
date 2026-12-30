@@ -3,7 +3,7 @@
 #include <iostream>
 using namespace bloom::recover;
 
-int main(int argc, char** argv) {
+int main(int, char** argv) {
     winrt::init_apartment();
     winrt::check_hresult(MFStartup(MF_VERSION));
     auto editDouble = [](const Project&, const string& s) {
