@@ -4,9 +4,9 @@
 | --- | --- |
 | ID | T017 |
 | Type / priority | Local engine slice / P0 |
-| Status | DRAFT |
-| Owner / reviewer | Unassigned / Unassigned |
-| Branch / worktree | ticket/T017 / ../bloom-T017 (planned) |
+| Status | IN_REVIEW |
+| Owner / reviewer | Recovery builder / Pending |
+| Branch / worktree | ticket/T017 / ../bloom-T017 |
 | Parallel wave | C |
 | Prerequisites | Independent PASS and integration of [T002](T002_CONTRACT.md) |
 | Requirement | [NFR-017](../REQUIREMENTS.md) |
@@ -37,8 +37,9 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — pending
-- Commands, inputs, expected and observed results — pending
+- Baseline, candidate commit and changed paths — c2e9e89, see ticket/T017 PR for head and diff
+- Commands, inputs, expected and observed results — see Project recovery job. Synthetic two-group fixture, damaged tails, source hashes and confirmed reopen. T009 owns full edit validation and event replay. No attended capture or power-loss claim.
 - Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — pending assignment
+- Risks, blockers and next action — native Windows CI and independent review pending
 - Integrated revision and evidence link — pending
+
