@@ -1,0 +1,28 @@
+name: MP4 delivery
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  delivery:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - shell: cmd
+        working-directory: media/export
+        run: |
+          "%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath > vs.txt
+          set /p VSROOT=<vs.txt
+          call "%VSROOT%\VC\Auxiliary\Build\vcvarsall.bat" x64 10.0.26100.0 || exit /b 1
+          cl /nologo /std:c++20 /EHsc /W4 /O2 test.cpp mf.lib mfplat.lib mfreadwrite.lib mfuuid.lib ole32.lib oleaut32.lib windowsapp.lib || exit /b 1
+          test.exe || exit /b 1
+      - shell: pwsh
+        working-directory: media/export
+        run: |
+          Invoke-WebRequest https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip -OutFile tools.zip
+          if ((Get-FileHash tools.zip).Hash -ne 'b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd') { throw 'Unexpected FFmpeg digest' }
+          Expand-Archive tools.zip -DestinationPath tools
+          $env:Path = "$(Resolve-Path tools/*/bin);$env:Path"
+          python check.py
+
