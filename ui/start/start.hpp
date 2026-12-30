@@ -275,7 +275,13 @@ class Panel {
         SetDlgItemTextW(window, MIC, checked(MIC) && !take.mic ? L"Mic unavailable" : L"Microphone");
         SetDlgItemTextW(window, MIX, checked(MIX) && !take.mix ? L"Sound unavailable" : L"Computer audio");
         if(!contrast) {
-            for(int i=0;i<3;++i) rows[i].unavailable=denied(checks[i]);
+            for(int i=0;i<3;++i) {
+                bool blocked=denied(checks[i]);
+                if (rows[i].unavailable!=blocked) {
+                    rows[i].unavailable=blocked;
+                    InvalidateRect(item(checks[i]),nullptr,FALSE);
+                }
+            }
             hover();
         }
         SetDlgItemTextW(window, DESTINATION, folder.path.c_str());
@@ -466,6 +472,15 @@ class Panel {
         if (contrast) ShowWindow(item(BRAND_MARK), SW_HIDE);
         else for (int id : {PICK, CONFIRM, FOLDER, OPEN_PROJECT, RECORD_TAKE, IDCANCEL})
             SendMessageW(item(id), BM_SETSTYLE, BS_OWNERDRAW, TRUE);
+        // Resource coordinates round independently. Anchor adjacent rows to
+        // one pixel height so a scaled dialog never has gaps or overlaps.
+        RECT anchor{};
+        GetWindowRect(item(CAMERA),&anchor);
+        MapWindowPoints(nullptr,window,reinterpret_cast<POINT*>(&anchor),2);
+        const int rowHeight=anchor.bottom-anchor.top;
+        for(int i=1;i<=2;++i)
+            SetWindowPos(item(checks[i]),nullptr,anchor.left,anchor.top+i*rowHeight,0,0,
+                         SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);
         if (!contrast) for(int i=0;i<6;++i)
             SetWindowSubclass(item(checks[i]),CheckRow::proc,1,reinterpret_cast<DWORD_PTR>(&rows[i]));
         folder = host.destination(window, false);
