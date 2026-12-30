@@ -9,4 +9,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: pwsh -NoProfile -File host/record/windows.ps1
+      - run: pwsh -NoProfile -File host/record/windows.ps1 -OutputDirectory "$env:RUNNER_TEMP\BloomTrial"
+      - name: Keep the tested Windows recorder for the attended trial
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Bloom-Windows-x64-trial
+          path: |
+            ${{ runner.temp }}/BloomTrial/BloomRecord.exe
+            ${{ runner.temp }}/BloomTrial/record_*.dll
+          if-no-files-found: error
+          retention-days: 7
