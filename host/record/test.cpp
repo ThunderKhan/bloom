@@ -1,17 +1,127 @@
-#include "pipeline.hpp"
-#include "record_session.h"
-#include "record_clock.h"
-#include "record_focus.h"
+#include "worker.hpp"
 #include <cassert>
-#include <cstdio>
-int main() {
-    int64_t v[16]{};
-    v[7]=1;
-    for (int op=1;op<=4;op++) assert(record_command(v,16,op,0));
-    assert(record_command(v,16,5,1000000) && v[5]==1000000);
-    assert(record_time(2,1000000,30,0)==30);
-    double xy[2]{};
-    assert(record_point(1,0,1,200,100,400,200,0,xy,2) && xy[0]==.5);
-    puts("Session, clock and focus bridges linked");
+#include <iostream>
+
+using namespace bloom::record;
+
+void sessionGuards() {
+    Session s;
+    assert(!s.send(Start));
+    s.v[7]=1;
+    s.apply(Configure);
+    s.apply(Start);
+    s.apply(Cancel);
+    assert(!s.v[7] && !s.send(Started));
+    for (auto f:{Fault::Permission,Fault::DeviceLost,Fault::Overload}) {
+        Session t;
+        t.v[7]=1;
+        t.apply(Configure);
+        t.apply(Start);
+        t.apply(Begin);
+        t.apply(Started);
+        assert(!t.point(false,2,2,1920,1080));
+        t.apply(Tick,5100000);
+        if (f==Fault::Permission) t.apply(Lock); else t.apply(Lost,int(f));
+        assert(!t.point(true,2,2,1920,1080));
+        t.apply(Sealed,5000000);
+        assert(t.v[2]==5 && t.v[6]==5000000 && t.v[13]==int(f));
+    }
+    Pcm pcm;
+    int16_t sample[]{1,-1};
+    assert(!pcm.add(1,sample,2));
+    for(int i=0;i<12000;++i) assert(pcm.add(i,sample,2));
+    assert(!pcm.add(12000,sample,2));
+    Video v;
+    auto pic=std::make_shared<Bytes>(8);
+    for(int i=0;i<16;++i) v.push(1+i*41000,pic);
+    assert(v.frames.size()==3);
+    v.at(1,1);
+    try { v.at(5000001,1); assert(false); }
+    catch(Fault f) { assert(f==Fault::Overload); }
 }
 
+void exercise(const std::filesystem::path& folder) {
+    Session s;
+    Input in;
+    in.selection={1,2,3,4,5,bloom::start::Scene::bubble,true,{}};
+    in.folder=folder;
+    s.v[7]=1; s.v[8]=2; s.v[9]=3; s.v[10]=4; s.v[11]=1;
+    s.apply(Configure,1); s.apply(Start); s.apply(Begin);
+    Writer writer(folder,{true,2,2,true});
+    BYTE white[16]{}, black[16]{};
+    memset(white,255,16);
+    auto screen=convert(white,8,2,2,false);
+    auto camera=convert(black,8,2,2,true);
+    assert(screen->front()==16 && (*screen)[960]>=234 && (*camera)[640]==16);
+    for(int part=0;part<2;++part) {
+        if (part) s.apply(Resume);
+        s.apply(Started);
+        auto snapshot=s.snapshot();
+        assert(snapshot.screen && snapshot.camera && snapshot.mic && snapshot.mix);
+        Interval src(in,s.v[5]);
+        src.origin=part ? 15000000 : 10000000;
+        Pipeline pipeline(writer,src);
+        for(int i=0;i<(part?120:60);++i) {
+            Time frame=(part?60:0)+i;
+            Time at=pts(frame),end=pts(frame+1);
+            Time wall=src.origin+at-src.offset;
+            s.apply(Tick,active(src.origin,wall,src.offset));
+            if (frame==15 || frame==30 || frame==60) {
+                int scene=frame==15?2:frame==30?0:3;
+                s.apply(Scene,scene);
+                pipeline.event({at,0,layout(scene)});
+                if(scene==2) assert(!s.point(false,10,10,1920,1080));
+            }
+            if(frame==90) {
+                auto mark=s.point(true,960,540,1920,1080);
+                assert(mark && mark->us==3000000 && mark->x==.5);
+                pipeline.event(*mark);
+            }
+            if(frame==120) {
+                assert(!s.point(false,-1,50,1920,1080));
+                auto click=s.point(false,480,270,1920,1080);
+                assert(click && click->x==.25);
+                pipeline.event(*click);
+            }
+            src.video[0].push(wall,screen);
+            src.video[1].push(wall,camera);
+            for(Time n=tick(at,48000);n<tick(end,48000);++n) {
+                int16_t a[]{int16_t(n%1000),0}, b[]{0,int16_t(-n%1000)};
+                assert(src.pcm[0].add(n,a,1) && src.pcm[1].add(n,b,2));
+            }
+            pipeline.pump(end);
+        }
+        Time end=part?6000000:2000000;
+        s.apply(Tick,end);
+        s.apply(part?Stop:Pause);
+        pipeline.pump(end,part?End::Stop:End::Pause);
+        auto deadline=GetTickCount64()+60000;
+        while (writer.committed()!=end) {
+            writer.check(); assert(GetTickCount64()<deadline); Sleep(10);
+        }
+        if (!part) {
+            s.apply(Paused);
+            assert(!s.point(false,100,100,1920,1080));
+            assert(!s.snapshot().camera);
+        }
+    }
+    writer.finish(true);
+    writer.check();
+    s.apply(Sealed,writer.committed());
+    assert(s.v[2]==5 && s.v[5]==6000000 && s.v[15]==1);
+    assert(std::filesystem::exists(folder/"complete.json"));
+}
+int wmain(int argc,wchar_t** argv) {
+    try {
+        assert(argc==2);
+        winrt::init_apartment();
+        winrt::check_hresult(MFStartup(MF_VERSION));
+        sessionGuards();
+        exercise(std::filesystem::path(argv[1])/"F1.bloom");
+        winrt::check_hresult(MFShutdown());
+        puts("PASS F1 session, pause, clocks, two tracks of video and audio, consent, faults and common seals");
+        return 0;
+    } catch(Fault f) { std::cerr<<"Recorder fault "<<int(f)<<'\n'; }
+      catch(...) { std::cerr<<"Unexpected test failure\n"; }
+    return 1;
+}
