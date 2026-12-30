@@ -33,6 +33,7 @@ struct Request {
     fs::path project,target;
     Time durationUs;
     bool audio;
+    Time trimInUs{};
 };
 
 // One serial COM/MF worker and a provider already pinned to the saved revision.
@@ -40,7 +41,12 @@ struct Request {
 template<class Pull,class Poll>
 bool save(Request r,Pull pull,Poll poll,fs::path& leftover) {
     leftover.clear();
-    require(r.durationUs>0 && r.durationUs<=(INT64_MAX-1000000)/48000);
+    require(r.trimInUs>=0 && r.durationUs>0 && r.durationUs<=INT64_MAX/48000 &&
+            r.trimInUs<=INT64_MAX-r.durationUs);
+    auto first=[](Time us) {
+        return us/1000000*48000+(us%1000000*48000+999999)/1000000;
+    };
+    auto offset=[&](Time us) {return first(r.trimInUs+us)-first(r.trimInUs);};
     auto count=(r.durationUs*30+999999)/1000000;
     Directory project(r.project), parent(r.target.parent_path(),&project.id);
     auto name=r.target.filename().wstring();
@@ -76,7 +82,8 @@ bool save(Request r,Pull pull,Poll poll,fs::path& leftover) {
             convert(f,pixels);
             writer.write(writer.stream,pixels.data(),DWORD(pixels.size()),Video::pts(n),Video::pts(n+1));
             if(!r.audio) continue;
-            require(f.firstSample==samples && f.stereo.size()%2==0 && f.stereo.size()<=3202);
+            Time endUs=std::min(r.durationUs,(n+1)*1000000/30);
+            require(f.firstSample==samples && f.stereo.size()==size_t(offset(endUs)-samples)*2);
             clipped|=f.clipped;
             std::vector<int16_t> pcm;
             for(double s:f.stereo) {
@@ -89,7 +96,7 @@ bool save(Request r,Pull pull,Poll poll,fs::path& leftover) {
                 samples=next;
             }
         }
-        require(!r.audio || (samples>0 && std::abs(samples-r.durationUs*48000/1000000)<=1));
+        require(!r.audio || (samples>0 && samples==offset(r.durationUs)));
         stop(Phase::flush,count);
         writer.finish();
         check_hresult(output->Flush());

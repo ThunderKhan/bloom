@@ -11,6 +11,8 @@ for audio in (False, True):
     video = next(s for s in streams if s['codec_name'] == 'h264')
     assert (video['width'], video['height'], video['r_frame_rate']) == (1920, 1080, '30/1')
     assert abs(float(video['duration']) - 4) <= 1/30
+    assert abs(float(info['format']['duration']) - 4) <= 1/30
+    assert video['color_space'] == 'bt709' and video['color_range'] == 'tv'
     decode = ['ffmpeg', '-v', 'error', '-xerror', '-i', path]
     frames = subprocess.check_output(decode + [
         '-an', '-vf', 'crop=2:2:960:540,extractplanes=y,crop=1:1:0:0', '-pix_fmt', 'gray', '-fps_mode', 'passthrough', '-f', 'rawvideo', '-'])
@@ -22,5 +24,12 @@ for audio in (False, True):
         assert track['channels'] == 2 and track['sample_rate'] == '48000'
         pcm = array.array('h', subprocess.check_output(decode + ['-vn', '-f', 's16le', '-']))
         print('decoded samples per channel', len(pcm)//2)
-        assert abs(len(pcm)//2 - 192000) <= 3072
-        assert max(pcm[4096:380000:2]) > 10000 and max(map(abs, pcm[4097:380000:2])) < 1000
+        assert 192000 <= len(pcm)//2 <= 193600
+        left, right = pcm[::2], pcm[1::2]
+        def active(channel):
+            return [i for i, value in enumerate(channel) if abs(value) > 8000]
+        a, b = active(left), active(right)
+        print('audible sample limits', a[0], a[-1], b[0], b[-1])
+        assert a[0] <= 1600 and abs(a[-1] - 96000) <= 1600
+        assert abs(b[0] - 96000) <= 1600 and abs(b[-1] - 192000) <= 1600
+        assert max(map(abs, left[98000:])) < 1000 and max(map(abs, right[:94000])) < 1000

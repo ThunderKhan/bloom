@@ -12,8 +12,9 @@ bool fixture(Time n,Frame& f) {
     memset(f.rgba.data(),int(30+n),f.rgba.size());
     f.stereo.resize(3200);
     for(int i=0;i<1600;i++) {
-        f.stereo[i*2]=.5*sin(i*2*3.14159265/40);
-        f.stereo[i*2+1]=0;
+        auto tone=.5*sin(i*2*3.14159265/40);
+        f.stereo[i*2]=n<60?tone:0;
+        f.stereo[i*2+1]=n>=60?tone:0;
     }
     return true;
 }
@@ -24,7 +25,7 @@ void test() {
     assert(fs::create_directories(project));
     std::ofstream(project/"original")<<"preserve";
     auto out=root/"screen.mp4";
-    Request r{project,out,100000,false};
+    Request r{project,out,100000,false,1000000};
     fs::path left;
     auto active=[](Phase,Time,Time){return false;};
     auto reject=[&](Failure expected,auto poll) {
@@ -44,6 +45,17 @@ void test() {
     r.target=project/"child"/"bad.mp4";
     reject(Failure::path,active);
     r.target=out;
+    r.audio=true;
+    for(int delta:{-2,2}) {
+        auto malformed=[&](Time n,Frame& f){
+            fixture(n,f);
+            if(n==2) f.stereo.resize(3200+delta);
+            return true;
+        };
+        try { save(r,malformed,active,left); assert(false); }
+        catch(Failure why) { assert(why==Failure::invalid && left.empty() && !fs::exists(out)); }
+    }
+    r.audio=false;
     int flush=0;
     reject(Failure::cancelled,[&](Phase p,Time,Time){return p==Phase::flush && ++flush==2;});
     reject(Failure::space,[](Phase p,Time n,Time){
