@@ -82,7 +82,7 @@ struct CheckRow {
         RoundRect(dc,x,y,x+size,y+size,size/2,size/2);
         if(on) {
             // Show the state immediately, then finish the stroke.
-            int end=7+mark.value*3/100;
+            int end=8+(mark.value*2+50)/100;
             HPEN pen=CreatePen(PS_SOLID,(size+1)/7+1,white);
             auto old=SelectObject(dc,pen);
             MoveToEx(dc,x+size/5,y+size/2,nullptr);

@@ -94,6 +94,7 @@ class Panel {
     HFONT heading{}, section{};
     bool contrast{};
     unsigned levels[2]{};
+    UINT_PTR animationTimer{};
     Transition heat[6]{};
     CheckRow rows[6]{};
     static constexpr int checks[]{CAMERA,MIC,MIX,CLICKS,MOTION,CONSENT};
@@ -116,8 +117,8 @@ class Panel {
             if(changed) InvalidateRect(row,nullptr,FALSE);
             moving |= heat[i].moving() || visual.hover.moving() || visual.mark.moving();
         }
-        if(moving) SetTimer(window,2,16,nullptr);
-        else KillTimer(window,2);
+        if(moving && !animationTimer) animationTimer=SetTimer(window,2,16,nullptr);
+        if(!moving && animationTimer) { KillTimer(window,2); animationTimer=0; }
     }
     Folder folder;
     std::vector<Display> choices;

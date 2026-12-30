@@ -43,19 +43,38 @@ inline void paintAction(const DRAWITEMSTRUCT& d, bool primary, int heat) {
     if (d.itemState & ODS_NOACCEL) flags |= DT_HIDEPREFIX;
     RECT content = box;
     InflateRect(&content, -h/6, 0);
-    
-    if (primary) {
+    const bool screen=d.CtlID==PICK, folder=d.CtlID==FOLDER;
+    if (primary || screen || folder) {
         RECT measured{};
         DrawTextW(dc, label, -1, &measured, DT_CALCRECT | DT_SINGLELINE);
-        const int diameter = h/4;
+        const int diameter = primary ? h/4 : MulDiv(16,GetDpiForWindow(d.hwndItem),96);
         const int lead = diameter + h/5;
         const int width = measured.right + lead;
         if (width <= content.right - content.left) {
             const int x = box.left + (box.right-box.left-width)/2;
             const int y = content.top + (h-diameter)/2;
-            SetDCBrushColor(dc, ink);
-            SelectObject(dc, GetStockObject(NULL_PEN));
-            Ellipse(dc, x, y, x+diameter, y+diameter);
+            if(primary) {
+                SetDCBrushColor(dc, ink);
+                SelectObject(dc, GetStockObject(NULL_PEN));
+                Ellipse(dc, x, y, x+diameter, y+diameter);
+            } else {
+                int size=diameter;
+                auto pen=CreatePen(PS_SOLID,(size+6)/12,disabled ? ink : tint(ink,RGB(185,24,72)));
+                auto old=SelectObject(dc,pen);
+                SelectObject(dc,GetStockObject(NULL_BRUSH));
+                if(screen) {
+                    RoundRect(dc,x,y,x+size,y+size*3/4,4,4);
+                    MoveToEx(dc,x+size/2,y+size*3/4,nullptr);
+                    LineTo(dc,x+size/2,y+size-1);
+                    MoveToEx(dc,x+size/4,y+size-1,nullptr);
+                    LineTo(dc,x+size*3/4+1,y+size-1);
+                } else {
+                    POINT path[]{{x,y+size/8},{x+size/3,y+size/8},{x+size/2,y+size/3},
+                        {x+size-1,y+size/3},{x+size-1,y+size*7/8},{x,y+size*7/8},{x,y+size/8}};
+                    Polyline(dc,path,7);
+                }
+                SelectObject(dc,old); DeleteObject(pen);
+            }
             content.left += lead;
         }
     }
