@@ -159,9 +159,9 @@ class Panel {
         else if (!take.display)
             status(choices.empty() ? L"Choose the screen you want to share." :
                 index(DISPLAY)<0 ? L"Select the matching display number." : L"Confirm the display number to continue.");
-        else if (!enough()) status(L"Select Change folder to save on another drive.");
-        else if (!checked(CONSENT)) status(L"Check the box above to confirm what Bloom will record.");
-        else status(L"Ready. Next, test how to stop recording.");
+        else if (!enough()) status(L"Change folder to save on another drive.");
+        else if (!checked(CONSENT)) status(L"Review your choices, then confirm them above.");
+        else status(L"Ready. We will check your stop shortcut first.");
     }
     void meters() {
         if (take.camera && !session) InvalidateRect(item(PREVIEW), nullptr, FALSE);
@@ -206,7 +206,15 @@ class Panel {
             SetDCBrushColor(dc,RGB(39,34,44));
             FillRect(dc,&r,reinterpret_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
         };
-        if (!live) landscape(dc,box);
+        if (session && countdown) {
+            dark(box);
+            SelectObject(dc,heading);
+            SetTextColor(dc,RGB(255,246,248));
+            SetBkMode(dc,TRANSPARENT);
+            auto title=cancelling ? wstring(L"Cancelling...") :
+                *countdown ? L"Starting in " + to_wstring(*countdown) : wstring(L"Starting...");
+            DrawTextW(dc,title.c_str(),-1,&box,DT_SINGLELINE|DT_CENTER|DT_VCENTER);
+        } else if (!live) landscape(dc,box);
         else if (take.scene==Scene::bubble) {
             landscape(dc,box);
             int size=height*2/5,x=width-size-12,y=height-size-12;
@@ -247,22 +255,23 @@ class Panel {
         SetDlgItemTextW(window,CONFIRM,L"Confirm screen");
         SetDlgItemTextW(window,VIEW_LABEL,session ? L"Preview paused during setup" :
             denied(CAMERA) ? L"Camera unavailable" :
-            !take.camera ? L"Layout example   /   Camera off" :
-            take.scene==Scene::screen ? L"Camera preview   /   Hidden in screen layout" :
-            take.scene==Scene::presenter ? L"Camera preview   /   Presenter" :
-            L"Layout example with live camera");
+            !take.camera ? L"Sample screen. Your camera is off." :
+            take.scene==Scene::screen ? L"Camera preview. Hidden in the video." :
+            take.scene==Scene::presenter ? L"Camera preview for presenter mode" :
+            L"Sample screen with your camera");
         InvalidateRect(item(PREVIEW),nullptr,FALSE);
         // A denied checkbox stays checked until explicitly disabled. Keep
         // the reason visible even when other controls change the status.
         SetDlgItemTextW(window, CAMERA, checked(CAMERA) && !take.camera ? L"Camera unavailable" : L"Camera");
         SetDlgItemTextW(window, MIC, checked(MIC) && !take.mic ? L"Mic unavailable" : L"Microphone");
-        SetDlgItemTextW(window, MIX, checked(MIX) && !take.mix ? L"Audio unavailable" : L"Computer audio");
+        SetDlgItemTextW(window, MIX, checked(MIX) && !take.mix ? L"Sound unavailable" : L"Computer audio");
         SetDlgItemTextW(window, DESTINATION, folder.path.c_str());
         wstring capacity = !folder.id ? L"Choose a local folder." :
             !enough() ? L"Low disk space. Choose another drive or free at least " +
               to_wstring((reserve + take.groupBudget() - folder.freeBytes + 1048575) >> 20) + L" MB." :
-            L"About " + to_wstring((folder.freeBytes - reserve) / take.groupBudget() / 12) +
-            L" min left. Anyone with folder access can see your recording.";
+            ((folder.freeBytes-reserve)/take.groupBudget()<12 ? wstring(L"Under 1 min") :
+             L"About "+to_wstring((folder.freeBytes-reserve)/take.groupBudget()/12)+L" min") +
+            L" left. Anyone with folder access can see your recording.";
         SetDlgItemTextW(window, SPACE_LEFT, capacity.c_str());
         wstring summary = choices.empty() ? L"No display selected" : L"Display confirmation pending";
         for (auto& d : choices) if (take.display && d.id == take.display) summary = d.label();
@@ -439,7 +448,7 @@ class Panel {
                    (hc.dwFlags & HCF_HIGHCONTRASTON);
         section = CreateFontW(-MulDiv(14, GetDpiForWindow(window), 96), 0, 0, 0, FW_SEMIBOLD,
             FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-        for (int id : {SCREEN_TITLE, INPUT_TITLE, OPTIONS_TITLE, RECORD_TAKE})
+        for (int id : {SCREEN_TITLE, INPUT_TITLE, RECORD_TAKE, DESTINATION})
             SendMessageW(item(id), WM_SETFONT, WPARAM(section), TRUE);
         if (contrast) ShowWindow(item(BRAND_MARK), SW_HIDE);
         else for (int id : {PICK, CONFIRM, FOLDER, OPEN_PROJECT, RECORD_TAKE, IDCANCEL})
@@ -546,7 +555,7 @@ public:
                                   nullptr, proc, LPARAM(this));
     }
     bool translate(MSG& msg) {
-        if (window && !contrast && msg.message==WM_MOUSEMOVE) SetTimer(window,2,16,nullptr);
+        if (window && !contrast && msg.message==WM_MOUSEMOVE && !modal) SetTimer(window,2,16,nullptr);
         bool handled = window && IsDialogMessageW(window, &msg);
         if (window && (msg.message == WM_KEYDOWN || msg.message == WM_KEYUP)) ensureFocus();
         return handled;
@@ -567,7 +576,11 @@ public:
         } else if (!cancelling) {
             if (countdown && s.remainingSeconds >= *countdown) return;
             countdown = s.remainingSeconds;
-            status(L"Recording in " + to_wstring(s.remainingSeconds) + L" seconds. Escape cancels.");
+            SetDlgItemTextW(window,VIEW_LABEL,L"Press Esc to cancel");
+            InvalidateRect(item(PREVIEW),nullptr,FALSE);
+            status(s.remainingSeconds ? L"Recording in " + to_wstring(s.remainingSeconds) +
+                (s.remainingSeconds==1 ? L" second. Esc cancels." : L" seconds. Esc cancels.") :
+                wstring(L"Starting recording..."));
         }
     }
 };

@@ -99,7 +99,8 @@ int main() {
     assert(!IsWindowVisible(GetDlgItem(w,DISPLAY)) && IsWindowVisible(GetDlgItem(w,SUMMARY)));
     assert(GetFocus() == GetDlgItem(w, CAMERA));
     for (int i = 0; i < 8; ++i) key(VK_TAB);
-    space(CONSENT);
+    click(MIC);
+    click(CONSENT);
     ShowWindow(GetDlgItem(w,OPEN_PROJECT),SW_HIDE);
     SetFocus(GetDlgItem(w,RECORD_TAKE));
     RedrawWindow(w,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN|RDW_UPDATENOW);
@@ -153,7 +154,7 @@ int main() {
     assert(label(STATUS_TEXT).find(L"Uncheck") != wstring::npos);
     click(MIX);
     assert(IsDlgButtonChecked(w, MIC) && IsDlgButtonChecked(w, MIX));
-    assert(label(MIC) == L"Mic unavailable" && label(MIX) == L"Audio unavailable");
+    assert(label(MIC) == L"Mic unavailable" && label(MIX) == L"Sound unavailable");
     click(MIX);
     click(CONSENT);
     assert(!recordable() && !host.previews && label(MIC) == L"Mic unavailable");
@@ -179,6 +180,13 @@ int main() {
     click(MIC);
     click(MIX);
     click(CLICKS);
+    assert(label(MIC_LEVEL)==L"63%" && label(MIX_LEVEL)==L"63%");
+    for (int scene : {1,3}) {
+        select(w,LAYOUT,scene);
+        int before=host.frames;
+        UpdateWindow(GetDlgItem(w,PREVIEW));
+        assert(host.frames>before && label(VIEW_LABEL)==L"Sample screen with your camera");
+    }
     select(w, LAYOUT, 2);
     click(MOTION);
     click(CONSENT);
@@ -192,6 +200,7 @@ int main() {
     assert(label(SUMMARY) == L"Display 2 (1920 x 1080) + camera + microphone + computer audio + clicks");
     panel.update({2, 2, Phase::idle, 0, L"Permission denied"});
     assert(label(STATUS_TEXT) == L"Permission denied");
+    assert(!IsWindowVisible(GetDlgItem(w,SUMMARY)) && IsWindowVisible(GetDlgItem(w,SCREEN_TITLE)));
     assert(!recordable() && !host.previews);
     choose();
     click(CAMERA);

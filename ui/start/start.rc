@@ -8,19 +8,19 @@ FONT 10, "Segoe UI"
 BEGIN
     CONTROL "", BRAND_MARK, "Static", SS_OWNERDRAW, 14, 10, 22, 18
     LTEXT "Bloom", HEADING, 40, 10, 96, 18
-    RTEXT "New recording", LOCAL_HINT, 298, 14, 144, 12
+    RTEXT "Screen recorder", LOCAL_HINT, 298, 14, 144, 12
 
     PUSHBUTTON "Choose screen", PICK, 18, 38, 96, 22
     LTEXT "Screen number", DISPLAY_LABEL, 124, 43, 72, 13
     COMBOBOX DISPLAY, 198, 41, 146, 108, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     PUSHBUTTON "Confirm screen", CONFIRM, 352, 38, 90, 22
     LTEXT "Record your entire screen", SCREEN_TITLE, 126, 37, 316, 12
-    LTEXT "Everything on this screen will be visible, including notifications.", SCREEN_HINT, 126, 50, 316, 13
+    LTEXT "Your whole screen will be recorded, including notifications.", SCREEN_HINT, 126, 50, 316, 13
     LTEXT "", SUMMARY, 126, 37, 316, 12, SS_ENDELLIPSIS
 
     CONTROL "Layout example", PREVIEW, "Static", SS_OWNERDRAW, 18, 74, 216, 110
     LTEXT "Layout example", VIEW_LABEL, 18, 188, 216, 14
-    LTEXT "Include in recording", INPUT_TITLE, 252, 73, 190, 13
+    LTEXT "What to capture", INPUT_TITLE, 252, 73, 190, 13
     AUTOCHECKBOX "Camera", CAMERA, 252, 89, 133, 18
     AUTOCHECKBOX "Microphone", MIC, 252, 109, 102, 18
     CONTROL "", MIC_BAR, "Static", SS_OWNERDRAW, 356, 114, 52, 8
@@ -28,8 +28,8 @@ BEGIN
     AUTOCHECKBOX "Computer audio", MIX, 252, 129, 104, 18
     CONTROL "", MIX_BAR, "Static", SS_OWNERDRAW, 356, 134, 52, 8
     RTEXT "Off", MIX_LEVEL, 410, 132, 32, 12
-    LTEXT "Includes sound from other apps.", AUDIO_HINT, 252, 148, 190, 12
-    AUTOCHECKBOX "Save click positions for zooms", CLICKS, 252, 164, 190, 18
+    LTEXT "Records sound from all apps.", AUDIO_HINT, 252, 148, 190, 12
+    AUTOCHECKBOX "Save click positions for zoom effects", CLICKS, 252, 164, 190, 18
     LTEXT "Layout", OPTIONS_TITLE, 18, 210, 42, 14
     COMBOBOX LAYOUT, 64, 207, 80, 94, CBS_DROPDOWNLIST | WS_TABSTOP
     LTEXT "Countdown", -1, 158, 210, 60, 14
@@ -39,7 +39,7 @@ BEGIN
     PUSHBUTTON "Change folder", FOLDER, 18, 230, 96, 22
     LTEXT "", DESTINATION, 126, 229, 316, 12, SS_PATHELLIPSIS | SS_NOPREFIX
     LTEXT "", SPACE_LEFT, 126, 242, 316, 13
-    AUTOCHECKBOX "I confirm these sources and folder. Hidden video still records.", CONSENT, 18, 258, 424, 18
+    AUTOCHECKBOX "I confirm the folder and sources. Bloom records enabled sources even when hidden.", CONSENT, 18, 258, 424, 18
     LTEXT "", STATUS_TEXT, 18, 281, 230, 24
     PUSHBUTTON "Open project...", OPEN_PROJECT, 252, 184, 90, 18
     DEFPUSHBUTTON "Record", RECORD_TAKE, 330, 278, 112, 22
