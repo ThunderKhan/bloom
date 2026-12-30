@@ -29,6 +29,11 @@ struct Directory {
         auto drive=path.root_name().wstring();
         require(path.native().find(L'\0')==std::wstring::npos && path.is_absolute() && drive.size()==2 && drive[1]==':' &&
                 GetDriveTypeW(path.root_path().c_str())==DRIVE_FIXED,Failure::path);
+        // A SUBST drive rooted inside the project would skip the forbidden ancestor.
+        wchar_t device[512]{};
+        require(QueryDosDeviceW(drive.c_str(),device,512) &&
+                std::wstring_view(device).starts_with(L"\\Device\\HarddiskVolume") &&
+                !wcschr(device+8,L'\\'),Failure::path);
         fs::path here=path.root_path();
         auto lock=[&] {
             HANDLE h=CreateFileW(here.c_str(),FILE_READ_ATTRIBUTES,FILE_SHARE_READ|FILE_SHARE_WRITE,
