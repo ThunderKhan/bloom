@@ -28,7 +28,7 @@ BEGIN
     AUTOCHECKBOX "Computer audio", MIX, 252, 129, 104, 18
     CONTROL "", MIX_BAR, "Static", SS_OWNERDRAW, 356, 134, 52, 8
     RTEXT "Off", MIX_LEVEL, 410, 132, 32, 12
-    LTEXT "Records sound from all apps.", AUDIO_HINT, 252, 148, 190, 12
+    LTEXT "Includes apps using this audio output.", AUDIO_HINT, 252, 148, 190, 12
     AUTOCHECKBOX "Save click positions for zoom effects", CLICKS, 252, 164, 190, 18
     LTEXT "Layout", OPTIONS_TITLE, 18, 210, 42, 14
     COMBOBOX LAYOUT, 64, 207, 80, 94, CBS_DROPDOWNLIST | WS_TABSTOP
