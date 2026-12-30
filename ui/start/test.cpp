@@ -79,6 +79,11 @@ void checkEdges(HWND owner) {
 }
 
 int main() {
+    DWORD pixels[64*64]{};
+    smoothCorners(pixels,64,64,10);
+    assert(pixels[0]==0xffffff && pixels[32]==0 && pixels[63*64+63]==pixels[0]);
+    bubbleRim(pixels,64,24,24,32,4);
+    assert(pixels[40*64+40]==0 && pixels[40*64+24]==0xffffff);
     Transition fade;
     fade.advance(100,10,false);
     assert(fade.moving() && fade.value==0);
