@@ -49,11 +49,33 @@ struct Fake : Host {
 };
 
 int main() {
+    Transition fade;
+    fade.advance(100,10,false);
+    assert(fade.moving() && fade.value==0);
+    fade.advance(100,85,false);
+    assert(fade.value==88);
+    fade.advance(0,85,false);
+    assert(fade.value==88);
+    fade.advance(0,235,false);
+    assert(!fade.moving() && !fade.value);
+    fade.advance(100,235,true);
+    assert(fade.value==100 && !fade.moving());
     Fake host;
     Panel panel(host, "", false);
     HWND w = panel.create();
     assert(w);
+    for(int id : {CAMERA,MIC,MIX,CLICKS,MOTION,CONSENT})
+        assert((GetWindowLongW(GetDlgItem(w,id),GWL_STYLE)&BS_TYPEMASK)==BS_AUTOCHECKBOX);
     ShowWindow(w, SW_SHOW);
+    RECT first{},prev{};
+    for(int id:{CAMERA,MIC,MIX,CLICKS}) {
+        RECT r{};
+        GetWindowRect(GetDlgItem(w,id),&r);
+        if(id==CAMERA) first=r;
+        assert(r.left==first.left && r.bottom-r.top==first.bottom-first.top);
+        if(id==MIC || id==MIX) assert(prev.bottom==r.top);
+        prev=r;
+    }
     SetFocus(GetDlgItem(w, PICK));
     auto key = [&](int vk) {
         for (UINT m : {WM_KEYDOWN, WM_KEYUP}) {

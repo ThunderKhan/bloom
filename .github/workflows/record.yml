@@ -18,5 +18,6 @@ jobs:
           path: |
             ${{ runner.temp }}/BloomTrial/BloomRecord.exe
             ${{ runner.temp }}/BloomTrial/record_*.dll
+            ${{ runner.temp }}/BloomTrial/tween-LICENSE.txt
           if-no-files-found: error
           retention-days: 7

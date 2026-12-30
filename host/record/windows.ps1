@@ -52,6 +52,7 @@ try {
     python check.py $dir.FullName
     if ($OutputDirectory) {
         $out = New-Item -ItemType Directory -Path $OutputDirectory
+        Copy-Item "..\..\ui\start\tween-LICENSE.txt" -Destination $out
         Copy-Item "$dir\BloomRecord.exe", "$dir\record_*.dll" -Destination $out
     }
 } finally {
