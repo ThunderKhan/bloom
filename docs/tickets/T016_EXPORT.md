@@ -4,9 +4,9 @@
 | --- | --- |
 | ID | T016 |
 | Type / priority | Local engine slice / P0 |
-| Status | DRAFT |
-| Owner / reviewer | Unassigned / Unassigned |
-| Branch / worktree | ticket/T016 / ../bloom-T016 (planned) |
+| Status | IN_REVIEW |
+| Owner / reviewer | Export builder / Export reviewer |
+| Branch / worktree | ticket/T016 / ../bloom-T016 |
 | Parallel wave | C |
 | Prerequisites | Independent PASS and integration of [T002](T002_CONTRACT.md) |
 | Requirement | [FR-016](../REQUIREMENTS.md) |
@@ -37,8 +37,9 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — pending
-- Commands, inputs, expected and observed results — pending
+- Baseline, candidate commit and changed paths — c2e9e89, see PR for head and files
+- Commands, inputs, expected and observed results — see MP4 delivery workflow on the PR. Synthetic F2 timing, grayscale tick IDs, stereo channel test, collisions, injected space failure and flush cancellation.
 - Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — pending assignment
+- Risks, blockers and next action — Requires renderer wiring and interactive device testing after isolated verification.
 - Integrated revision and evidence link — pending
+
