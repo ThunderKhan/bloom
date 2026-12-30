@@ -4,7 +4,7 @@
 | --- | --- |
 | ID | T017 |
 | Type / priority | Local engine slice / P0 |
-| Status | IN_REVIEW |
+| Status | DONE |
 | Owner / reviewer | Recovery builder / Pending |
 | Branch / worktree | ticket/T017 / ../bloom-T017 |
 | Parallel wave | C |
@@ -24,8 +24,8 @@ Read a bounded journal, validate handles, versions and media, offer backup revis
 
 ## Acceptance criteria
 
-- [ ] A kill at 13 s with two sealed groups offers exactly 10 s and reopens a separate copy.
-- [ ] Missing first group, unsafe path, excessive row or unknown version cannot trigger a rewrite.
+- [x] A kill at 13 s with two sealed groups offers exactly 10 s and reopens a separate copy.
+- [x] Missing first group, unsafe path, excessive row or unknown version cannot trigger a rewrite.
 
 ## Verification plan
 
@@ -37,9 +37,7 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — c2e9e89, see ticket/T017 PR for head and diff
-- Commands, inputs, expected and observed results — see Project recovery job. Synthetic two-group fixture, damaged tails, source hashes and confirmed reopen. T009 owns full edit validation and event replay. No attended capture or power-loss claim.
-- Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — native Windows CI and independent review pending
-- Integrated revision and evidence link — pending
-
+- Baseline c2e9e89, candidate 71121bd867c51cbfb38130403d0a37555b511ef5, changed paths in [PR #28](https://github.com/ThunderKhan/bloom/pull/28).
+- Commands and results in [Windows checks](https://github.com/ThunderKhan/bloom/actions/runs/52681992912). A simulated interrupted recording recovered the verified ten seconds without source changes. A duration-only media fault preserved five seconds. T020 must attach T009 edit validation and event replay. T022 retains live process termination.
+- Independent Recovery reviewer PASS on the candidate above.
+- Integrated at 08586d95422f49563998113bd09fbacda624cef7.

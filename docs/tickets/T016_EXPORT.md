@@ -4,7 +4,7 @@
 | --- | --- |
 | ID | T016 |
 | Type / priority | Local engine slice / P0 |
-| Status | IN_REVIEW |
+| Status | DONE |
 | Owner / reviewer | Export builder / Export reviewer |
 | Branch / worktree | ticket/T016 / ../bloom-T016 |
 | Parallel wave | C |
@@ -24,8 +24,8 @@ Consume contract frames and mix through a fake provider first. Encode H.264 and 
 
 ## Acceptance criteria
 
-- [ ] F2 produces 120 frames, expected duration and only selected streams.
-- [ ] Collision, cancellation or disk fault preserves old files and source bytes with no partial final name.
+- [x] F2 produces 120 frames, expected duration and only selected streams.
+- [x] Collision, cancellation or disk fault preserves old files and source bytes with no partial final name.
 
 ## Verification plan
 
@@ -37,9 +37,7 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — c2e9e89, see PR for head and files
-- Commands, inputs, expected and observed results — see MP4 delivery workflow on the PR. Synthetic F2 timing, grayscale tick IDs, stereo channel test, collisions, injected space failure and flush cancellation.
-- Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — Requires renderer wiring and interactive device testing after isolated verification.
-- Integrated revision and evidence link — pending
-
+- Baseline c2e9e89, candidate f49db5263567b31cb4499bae0261fa96a88f13cd, changed paths in [PR #27](https://github.com/ThunderKhan/bloom/pull/27).
+- Commands and results in [Windows checks](https://github.com/ThunderKhan/bloom/actions/runs/52681955274). Two synthetic MP4s independently decoded to 120 frames each. Verified Rec.709, stereo boundaries, cancellation and collision handling. T020 must connect the saved revision to the real renderer.
+- Independent Export reviewer PASS on the candidate above.
+- Integrated at 1916b77d70147961835f7658d7abbb5f1543801a.
