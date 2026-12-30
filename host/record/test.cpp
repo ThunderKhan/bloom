@@ -1,3 +1,4 @@
+#include "pipeline.hpp"
 #include "record_session.h"
 #include "record_clock.h"
 #include "record_focus.h"
@@ -13,3 +14,4 @@ int main() {
     assert(record_point(1,0,1,200,100,400,200,0,xy,2) && xy[0]==.5);
     puts("Session, clock and focus bridges linked");
 }
+

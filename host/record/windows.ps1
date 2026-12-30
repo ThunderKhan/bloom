@@ -44,7 +44,7 @@ try {
             & $blood build "bloom_$part" --offline --emit cdylib --emit-header "$dir\record_$part.h" -o "$dir\record_$part.dll"
         } finally { Pop-Location }
     }
-    & cl.exe /nologo /std:c++20 /EHsc /W4 "/I$dir" test.cpp "$dir\record_session.lib" "$dir\record_clock.lib" "$dir\record_focus.lib" d3d11.lib d3dcompiler.lib mf.lib mfplat.lib mfreadwrite.lib mfuuid.lib ole32.lib oleaut32.lib windowsapp.lib "/Fo$dir\test.obj" "/Fe$dir\host.exe"
+    & cl.exe /nologo /std:c++20 /EHsc /W4 /O2 /DUNICODE /D_UNICODE /DNOMINMAX "/I$dir" test.cpp "$dir\record_session.lib" "$dir\record_clock.lib" "$dir\record_focus.lib" d3d11.lib user32.lib gdi32.lib shell32.lib uuid.lib dxgi.lib ksuser.lib propsys.lib wtsapi32.lib mf.lib mfplat.lib mfreadwrite.lib mfuuid.lib ole32.lib oleaut32.lib windowsapp.lib "/Fo$dir\test.obj" "/Fe$dir\host.exe"
     & "$dir\host.exe" $dir.FullName
 } finally {
     Pop-Location
