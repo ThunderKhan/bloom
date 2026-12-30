@@ -68,6 +68,7 @@ int main() {
     auto choose = [&] {
         space(PICK);
         assert(GetFocus() == GetDlgItem(w, DISPLAY));
+        assert(IsWindowVisible(GetDlgItem(w,DISPLAY)) && !IsWindowVisible(GetDlgItem(w,SUMMARY)));
         assert(!IsWindowEnabled(GetDlgItem(w, CONFIRM)));
         key(VK_DOWN);
         key(VK_TAB);
@@ -94,7 +95,8 @@ int main() {
     if (!(GetWindowLongW(w,GWL_STYLE)&WS_HSCROLL)) assert(actions.right<=bounds.right);
     if (!(GetWindowLongW(w,GWL_STYLE)&WS_VSCROLL)) assert(actions.bottom<=bounds.bottom);
     choose();
-    assert(label(STATUS_TEXT).find(L"confirmation") != wstring::npos);
+    assert(label(STATUS_TEXT).find(L"confirm") != wstring::npos);
+    assert(!IsWindowVisible(GetDlgItem(w,DISPLAY)) && IsWindowVisible(GetDlgItem(w,SUMMARY)));
     assert(GetFocus() == GetDlgItem(w, CAMERA));
     for (int i = 0; i < 8; ++i) key(VK_TAB);
     space(CONSENT);
@@ -134,20 +136,20 @@ int main() {
     assert(label(STATUS_TEXT).find(L"Uncheck") != wstring::npos);
     click(MIX);
     assert(IsDlgButtonChecked(w, MIC) && IsDlgButtonChecked(w, MIX));
-    assert(label(MIC) == L"Mic unavailable" && label(MIX) == L"Mix unavailable");
+    assert(label(MIC) == L"Mic unavailable" && label(MIX) == L"Sound unavailable");
     click(MIX);
     click(CONSENT);
     assert(!recordable() && !host.previews && label(MIC) == L"Mic unavailable");
     click(MIC);
     click(CONSENT);
-    assert(recordable() && label(MIC) == L"Microphone" && label(MIX) == L"Playback mix");
+    assert(recordable() && label(MIC) == L"Microphone" && label(MIX) == L"Computer audio");
     host.deny = false;
     host.free = (512ULL << 20) + 5999999;
     click(FOLDER);
     click(CONSENT);
     assert(!recordable());
     assert(label(SPACE_LEFT).find(L"1 MB") != wstring::npos);
-    assert(label(STATUS_TEXT).find(L"Save to") != wstring::npos);
+    assert(label(STATUS_TEXT).find(L"Change folder") != wstring::npos);
     ++host.free;
     click(FOLDER);
     click(CONSENT);
@@ -160,6 +162,13 @@ int main() {
     click(MIC);
     click(MIX);
     click(CLICKS);
+    assert(label(MIC_LEVEL)==L"63%" && label(MIX_LEVEL)==L"63%");
+    for (int scene : {1,3}) {
+        select(w,LAYOUT,scene);
+        int before=host.frames;
+        UpdateWindow(GetDlgItem(w,PREVIEW));
+        assert(host.frames>before && label(VIEW_LABEL)==L"Sample screen with your camera");
+    }
     select(w, LAYOUT, 2);
     click(MOTION);
     click(CONSENT);
@@ -170,9 +179,10 @@ int main() {
     for (int id : {CAMERA, MIC, MIX, CLICKS, CONSENT})
         assert(IsDlgButtonChecked(w, id) && !IsWindowEnabled(GetDlgItem(w, id)));
     assert(s.scene == Scene::presenter && SendDlgItemMessageW(w, LAYOUT, CB_GETCURSEL, 0, 0) == 2);
-    assert(label(SUMMARY) == L"Display 2 (1920 x 1080) + camera + microphone + playback + clicks");
+    assert(label(SUMMARY) == L"Display 2 (1920 x 1080) + camera + microphone + computer audio + clicks");
     panel.update({2, 2, Phase::idle, 0, L"Permission denied"});
     assert(label(STATUS_TEXT) == L"Permission denied");
+    assert(!IsWindowVisible(GetDlgItem(w,SUMMARY)) && IsWindowVisible(GetDlgItem(w,SCREEN_TITLE)));
     assert(!recordable() && !host.previews);
     choose();
     click(CAMERA);

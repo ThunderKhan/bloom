@@ -92,6 +92,25 @@ class Panel {
     HWND window{};
     HFONT heading{}, section{};
     bool contrast{};
+    unsigned levels[2]{};
+    int heat[6]{};
+    static constexpr int actions[]{PICK, CONFIRM, FOLDER, OPEN_PROJECT, RECORD_TAKE, IDCANCEL};
+    void hover() {
+        POINT cursor{};
+        if (!GetCursorPos(&cursor)) return;
+        HWND over=WindowFromPoint(cursor);
+        bool moving=false;
+        for (int i=0;i<6;++i) {
+            HWND button=item(actions[i]);
+            int target=button==over && IsWindowEnabled(button) ? 100 : 0;
+            if (target==heat[i]) continue;
+            int delta=target-heat[i];
+            heat[i]+=take.options.reduced ? delta : (std::clamp)(delta,-14,14);
+            moving |= heat[i]!=target;
+            InvalidateRect(button,nullptr,FALSE);
+        }
+        if (!moving) KillTimer(window,2);
+    }
     Folder folder;
     std::vector<Display> choices;
     Selection take;
@@ -117,9 +136,9 @@ class Panel {
         SendMessageW(item(LAYOUT), CB_RESETCONTENT, 0, 0);
         add(LAYOUT, L"Screen");
         if (take.camera) {
-            add(LAYOUT, L"Bubble");
+            add(LAYOUT, L"Camera bubble");
             add(LAYOUT, L"Presenter");
-            add(LAYOUT, L"Split");
+            add(LAYOUT, L"Side by side");
         }
         select(LAYOUT, 0);
         take.scene = Scene::screen;
@@ -136,22 +155,87 @@ class Panel {
     void guide() {
         if (session || finished) return;
         if (denied(CAMERA) || denied(MIC) || denied(MIX))
-            status(L"Uncheck unavailable sources to continue, or check Windows permissions and retry.");
+            status(L"Uncheck unavailable sources or allow access in Windows and try again.");
         else if (!take.display)
-            status(choices.empty() ? L"Choose a display to begin." :
+            status(choices.empty() ? L"Choose the screen you want to share." :
                 index(DISPLAY)<0 ? L"Select the matching display number." : L"Confirm the display number to continue.");
-        else if (!enough()) status(L"Choose a local folder with more free space using Save to.");
-        else if (!checked(CONSENT)) status(L"Review your sources and tick the confirmation box above.");
-        else status(L"Ready to record. You can cancel during the countdown.");
+        else if (!enough()) status(L"Change folder to save on another drive.");
+        else if (!checked(CONSENT)) status(L"Review your choices, then confirm them above.");
+        else status(L"Ready. We will check your stop shortcut first.");
     }
     void meters() {
-        InvalidateRect(item(PREVIEW), nullptr, TRUE);
+        if (take.camera && !session) InvalidateRect(item(PREVIEW), nullptr, FALSE);
         auto meter = [&](int id, Token token) {
-            auto label = token && !session ? to_wstring((std::min)(100u, host.level(token))) + L"%" : L"Off";
-            SetDlgItemTextW(window, id, label.c_str());
+            int slot=id==MIC_LEVEL ? 0 : 1;
+            auto value=token && !session ? (std::min)(100u,host.level(token)) : 0u;
+            if (levels[slot]!=value) {
+                levels[slot]=value;
+                InvalidateRect(item(slot?MIX_BAR:MIC_BAR),nullptr,FALSE);
+            }
+            auto label=token ? (session ? wstring(L"On") : to_wstring(value)+L"%") : wstring(L"Off");
+            wchar_t old[16]{};
+            GetDlgItemTextW(window,id,old,16);
+            if (label!=old) SetDlgItemTextW(window,id,label.c_str());
         };
         meter(MIC_LEVEL, take.mic);
         meter(MIX_LEVEL, take.mix);
+    }
+    void viewfinder(const DRAWITEMSTRUCT& d) {
+        RECT box=d.rcItem;
+        int width=box.right,height=box.bottom;
+        bool live=take.camera && !session;
+        if (contrast) {
+            FillRect(d.hDC,&box,GetSysColorBrush(COLOR_WINDOW));
+            if (live) host.draw(take.camera,d.hDC,box);
+            else {
+                SetTextColor(d.hDC,GetSysColor(COLOR_WINDOWTEXT));
+                SetBkMode(d.hDC,TRANSPARENT);
+                DrawTextW(d.hDC,L"Camera off",-1,&box,DT_SINGLELINE|DT_CENTER|DT_VCENTER);
+            }
+            return;
+        }
+        HDC dc=CreateCompatibleDC(d.hDC);
+        HBITMAP bitmap=CreateCompatibleBitmap(d.hDC,width,height);
+        if (!dc || !bitmap) { if(dc) DeleteDC(dc); if(bitmap) DeleteObject(bitmap); return; }
+        auto old=SelectObject(dc,bitmap);
+        FillRect(dc,&box,reinterpret_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)));
+        auto corners=CreateRoundRectRgn(0,0,width+1,height+1,20,20);
+        SelectClipRgn(dc,corners);
+        DeleteObject(corners);
+        auto dark=[&](RECT r){
+            SetDCBrushColor(dc,RGB(39,34,44));
+            FillRect(dc,&r,reinterpret_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+        };
+        if (session && countdown) {
+            dark(box);
+            SelectObject(dc,heading);
+            SetTextColor(dc,RGB(255,246,248));
+            SetBkMode(dc,TRANSPARENT);
+            auto title=cancelling ? wstring(L"Cancelling...") :
+                *countdown ? L"Starting in " + to_wstring(*countdown) : wstring(L"Starting...");
+            DrawTextW(dc,title.c_str(),-1,&box,DT_SINGLELINE|DT_CENTER|DT_VCENTER);
+        } else if (!live) landscape(dc,box);
+        else if (take.scene==Scene::bubble) {
+            landscape(dc,box);
+            int size=height*2/5,x=width-size-12,y=height-size-12;
+            SelectObject(dc,GetStockObject(NULL_PEN));
+            SelectObject(dc,GetStockObject(WHITE_BRUSH));
+            Ellipse(dc,x-3,y-3,x+size+3,y+size+3);
+            auto circle=CreateEllipticRgn(x,y,x+size,y+size);
+            SelectClipRgn(dc,circle); DeleteObject(circle);
+            dark(box);
+            int extra=size*7/18;
+            host.draw(take.camera,dc,{x-extra,y,x+size+extra,y+size});
+        } else if(take.scene==Scene::split) {
+            dark(box);
+            landscape(dc,{0,0,width/2,height});
+            host.draw(take.camera,dc,{width/2,0,width,height});
+        } else {
+            dark(box);
+            host.draw(take.camera,dc,box);
+        }
+        BitBlt(d.hDC,0,0,width,height,dc,0,0,SRCCOPY);
+        SelectObject(dc,old); DeleteObject(bitmap); DeleteDC(dc);
     }
     void refresh() {
         bool idle = !session && !finished;
@@ -162,23 +246,38 @@ class Panel {
         EnableWindow(item(CONFIRM), idle && index(DISPLAY) >= 0 && !take.display);
         EnableWindow(item(RECORD_TAKE), idle && ready());
         EnableWindow(item(IDCANCEL), !finished && !cancelling);
+        bool matching=!take.display && !choices.empty();
+        for(int id:{DISPLAY_LABEL,DISPLAY,CONFIRM}) ShowWindow(item(id),matching?SW_SHOWNA:SW_HIDE);
+        ShowWindow(item(SCREEN_TITLE),!matching && !take.display?SW_SHOWNA:SW_HIDE);
+        ShowWindow(item(SCREEN_HINT),matching?SW_HIDE:SW_SHOWNA);
+        ShowWindow(item(SUMMARY),take.display?SW_SHOWNA:SW_HIDE);
+        SetDlgItemTextW(window,PICK,take.display?L"Change screen":L"Choose screen");
+        SetDlgItemTextW(window,CONFIRM,L"Confirm screen");
+        SetDlgItemTextW(window,VIEW_LABEL,session ? L"Preview paused during setup" :
+            denied(CAMERA) ? L"Camera unavailable" :
+            !take.camera ? L"Sample screen. Your camera is off." :
+            take.scene==Scene::screen ? L"Camera preview. Hidden in the video." :
+            take.scene==Scene::presenter ? L"Camera preview for presenter mode" :
+            L"Sample screen with your camera");
+        InvalidateRect(item(PREVIEW),nullptr,FALSE);
         // A denied checkbox stays checked until explicitly disabled. Keep
         // the reason visible even when other controls change the status.
         SetDlgItemTextW(window, CAMERA, checked(CAMERA) && !take.camera ? L"Camera unavailable" : L"Camera");
         SetDlgItemTextW(window, MIC, checked(MIC) && !take.mic ? L"Mic unavailable" : L"Microphone");
-        SetDlgItemTextW(window, MIX, checked(MIX) && !take.mix ? L"Mix unavailable" : L"Playback mix");
+        SetDlgItemTextW(window, MIX, checked(MIX) && !take.mix ? L"Sound unavailable" : L"Computer audio");
         SetDlgItemTextW(window, DESTINATION, folder.path.c_str());
         wstring capacity = !folder.id ? L"Choose a local folder." :
             !enough() ? L"Low disk space. Choose another drive or free at least " +
               to_wstring((reserve + take.groupBudget() - folder.freeBytes + 1048575) >> 20) + L" MB." :
-            L"Approx. " + to_wstring((folder.freeBytes - reserve) / take.groupBudget() / 12) +
-            L" min available. Shared or synced folders may expose recordings.";
+            ((folder.freeBytes-reserve)/take.groupBudget()<12 ? wstring(L"Under 1 min") :
+             L"About "+to_wstring((folder.freeBytes-reserve)/take.groupBudget()/12)+L" min") +
+            L" left. Anyone with folder access can see your recording.";
         SetDlgItemTextW(window, SPACE_LEFT, capacity.c_str());
         wstring summary = choices.empty() ? L"No display selected" : L"Display confirmation pending";
         for (auto& d : choices) if (take.display && d.id == take.display) summary = d.label();
         if (take.camera) summary += L" + camera";
         if (take.mic) summary += L" + microphone";
-        if (take.mix) summary += L" + playback";
+        if (take.mix) summary += L" + computer audio";
         if (take.clicks) summary += L" + clicks";
         SetDlgItemTextW(window, SUMMARY, summary.c_str());
         meters();
@@ -236,12 +335,12 @@ class Panel {
             reset(L"Choose a display in the system picker.");
             choices = host.pick(window);
             for (auto& d : choices) add(DISPLAY, d.label().c_str());
-            status(choices.empty() ? L"Selection cancelled." : L"Select the same display number and confirm.");
+            status(choices.empty() ? L"Selection cancelled." : L"Match the screen number to the one you picked in Windows.");
             refresh();
             SetFocus(item(choices.empty() ? PICK : DISPLAY));
         } else if (id == CONFIRM) {
             auto d = choices.at(index(DISPLAY));
-            if (!d.id || !host.confirm(d.id)) reset(L"Display mismatch. Choose again.");
+            if (!d.id || !host.confirm(d.id)) reset(L"Those screens did not match. Choose the same screen twice.");
             else {
                 take.display = d.id;
                 SetFocus(item(CAMERA));
@@ -290,7 +389,7 @@ class Panel {
             if (!session) reset(L"Start denied. Check permissions and space, then choose again.");
             else {
                 take = confirmed;
-                status(L"Preparing recording. Press Escape to cancel.");
+                status(L"Test Stop now to start the countdown. Press Esc to cancel.");
                 SetFocus(item(IDCANCEL));
             }
         }
@@ -349,7 +448,7 @@ class Panel {
                    (hc.dwFlags & HCF_HIGHCONTRASTON);
         section = CreateFontW(-MulDiv(14, GetDpiForWindow(window), 96), 0, 0, 0, FW_SEMIBOLD,
             FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-        for (int id : {SCREEN_TITLE, INPUT_TITLE, OPTIONS_TITLE, RECORD_TAKE})
+        for (int id : {SCREEN_TITLE, INPUT_TITLE, RECORD_TAKE, DESTINATION})
             SendMessageW(item(id), WM_SETFONT, WPARAM(section), TRUE);
         if (contrast) ShowWindow(item(BRAND_MARK), SW_HIDE);
         else for (int id : {PICK, CONFIRM, FOLDER, OPEN_PROJECT, RECORD_TAKE, IDCANCEL})
@@ -358,7 +457,7 @@ class Panel {
         for (auto label : {L"Off", L"3 seconds", L"5 seconds"}) add(DELAY, label);
         select(DELAY, take.options.seconds == 5 ? 2 : take.options.seconds == 0 ? 0 : 1);
         check(MOTION, take.options.reduced);
-        reset(L"Choose the display you want to record.");
+        reset(L"Choose a screen to get started.");
         SetTimer(window, 1, 100, nullptr);
     }
     static INT_PTR CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
@@ -375,6 +474,8 @@ class Panel {
         case WM_COMMAND: self->command(LOWORD(wp), HIWORD(wp)); return TRUE;
         case WM_CLOSE: self->command(IDCANCEL, 0); return TRUE;
         case WM_TIMER:
+            if (wp==2) { self->hover(); return TRUE; }
+            if (!self->contrast) self->hover();
             if (!self->session && !self->modal) self->meters();
             return TRUE;
         case WM_MOUSEWHEEL:
@@ -414,26 +515,23 @@ class Panel {
         case WM_DRAWITEM: {
             auto& data = *reinterpret_cast<DRAWITEMSTRUCT*>(lp);
             if (wp==BRAND_MARK) { paintBrand(data); return TRUE; }
-            if (data.CtlType==ODT_BUTTON) { paintAction(data, wp==RECORD_TAKE); return TRUE; }
+            if (wp==MIC_BAR || wp==MIX_BAR) {
+                drawMeter(data,self->levels[wp==MIX_BAR],self->contrast);
+                return TRUE;
+            }
+            if (data.CtlType==ODT_BUTTON) {
+                for(int i=0;i<6;++i) if (wp==WPARAM(actions[i])) {
+                    paintAction(data, wp==RECORD_TAKE,self->heat[i]); return TRUE;
+                }
+                return FALSE;
+            }
             if (wp != PREVIEW) return FALSE;
-            auto& draw = *reinterpret_cast<DRAWITEMSTRUCT*>(lp);
-            if (self->contrast) FillRect(draw.hDC, &draw.rcItem, GetSysColorBrush(COLOR_WINDOW));
-            else {
-                SetDCBrushColor(draw.hDC, RGB(39,34,51));
-                FillRect(draw.hDC, &draw.rcItem, reinterpret_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
-            }
-            if (self->take.camera && !self->session)
-                self->host.draw(self->take.camera, draw.hDC, draw.rcItem);
-            else {
-                SetTextColor(draw.hDC, self->contrast ? GetSysColor(COLOR_WINDOWTEXT) : RGB(249,245,255));
-                SetBkMode(draw.hDC, TRANSPARENT);
-                DrawTextW(draw.hDC, self->denied(CAMERA) ? L"Camera unavailable" : L"Camera preview off", -1, &draw.rcItem,
-                          DT_SINGLELINE | DT_CENTER | DT_VCENTER);
-            }
+            self->viewfinder(data);
             return TRUE;
         }
         case WM_DESTROY:
             KillTimer(w, 1);
+            KillTimer(w, 2);
             if (self->session && !self->finished && !self->cancelling)
                 self->host.cancel(self->session);
             self->closeInputs();
@@ -457,6 +555,7 @@ public:
                                   nullptr, proc, LPARAM(this));
     }
     bool translate(MSG& msg) {
+        if (window && !contrast && msg.message==WM_MOUSEMOVE && !modal) SetTimer(window,2,16,nullptr);
         bool handled = window && IsDialogMessageW(window, &msg);
         if (window && (msg.message == WM_KEYDOWN || msg.message == WM_KEYUP)) ensureFocus();
         return handled;
@@ -477,7 +576,11 @@ public:
         } else if (!cancelling) {
             if (countdown && s.remainingSeconds >= *countdown) return;
             countdown = s.remainingSeconds;
-            status(L"Recording in " + to_wstring(s.remainingSeconds) + L" seconds. Escape cancels.");
+            SetDlgItemTextW(window,VIEW_LABEL,L"Press Esc to cancel");
+            InvalidateRect(item(PREVIEW),nullptr,FALSE);
+            status(s.remainingSeconds ? L"Recording in " + to_wstring(s.remainingSeconds) +
+                (s.remainingSeconds==1 ? L" second. Esc cancels." : L" seconds. Esc cancels.") :
+                wstring(L"Starting recording..."));
         }
     }
 };

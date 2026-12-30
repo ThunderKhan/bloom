@@ -3,7 +3,7 @@
 
 namespace bloom::start {
 
-inline void paintAction(const DRAWITEMSTRUCT& d, bool primary) {
+inline void paintAction(const DRAWITEMSTRUCT& d, bool primary, int heat) {
     HDC dc = d.hDC;
     const int saved = SaveDC(dc);
     if (!saved) return;
@@ -14,13 +14,17 @@ inline void paintAction(const DRAWITEMSTRUCT& d, bool primary) {
     const bool pressed = (d.itemState & ODS_SELECTED) != 0 && !disabled;
     const bool focus = (d.itemState & ODS_FOCUS) && !(d.itemState & ODS_NOFOCUSRECT);
     const COLORREF white = RGB(255,255,255);
+    auto tint=[&](COLORREF a,COLORREF b){
+        auto mix=[&](int x,int y){return x+(y-x)*heat/100;};
+        return RGB(mix(GetRValue(a),GetRValue(b)),mix(GetGValue(a),GetGValue(b)),mix(GetBValue(a),GetBValue(b)));
+    };
     const COLORREF fill = disabled ? RGB(242,241,245) :
-        primary ? (pressed ? RGB(153,19,62) : RGB(194,31,80)) :
-        pressed ? RGB(251,233,240) : white;
+        primary ? (pressed ? RGB(153,19,62) : tint(RGB(194,31,80),RGB(159,15,57))) :
+        pressed ? RGB(251,233,240) : tint(white,RGB(255,240,245));
     const COLORREF ink = disabled ? RGB(106,103,116) :
         primary ? white : RGB(40,35,49);
     const COLORREF edge = primary || disabled ? fill :
-        pressed ? RGB(194,31,80) : RGB(207,204,214);
+        pressed ? RGB(194,31,80) : tint(RGB(207,204,214),RGB(194,31,80));
 
     FillRect(dc, &box, reinterpret_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)));
     SelectObject(dc, GetStockObject(DC_BRUSH));
@@ -93,6 +97,49 @@ inline void paintBrand(const DRAWITEMSTRUCT& d) {
     circle(0,0,17,RGB(255,255,255));
     circle(0,0,10,RGB(194,31,80));
     RestoreDC(dc, saved);
+}
+
+
+// A layout illustration only. The picker never supplies preview pixels.
+inline void landscape(HDC dc, RECT box) {
+    int saved=SaveDC(dc);
+    IntersectClipRect(dc,box.left,box.top,box.right,box.bottom);
+    SetViewportOrgEx(dc,box.left,box.top,nullptr);
+    SetMapMode(dc,MM_ANISOTROPIC);
+    SetWindowExtEx(dc,800,450,nullptr);
+    SetViewportExtEx(dc,box.right-box.left,box.bottom-box.top,nullptr);
+    SelectObject(dc,GetStockObject(NULL_PEN));
+    SelectObject(dc,GetStockObject(DC_BRUSH));
+    auto fill=[&](COLORREF c){SetDCBrushColor(dc,c);};
+    fill(RGB(250,207,186)); Rectangle(dc,0,0,802,452);
+    fill(RGB(255,245,211)); Ellipse(dc,492,54,658,220);
+    auto ridge=[&](COLORREF color,int y, POINT a,POINT b,POINT c,POINT e,POINT f,POINT g){
+        fill(color);
+        POINT points[]{a,b,c,e,f,g};
+        BeginPath(dc); MoveToEx(dc,0,y,nullptr); PolyBezierTo(dc,points,6);
+        LineTo(dc,802,452); LineTo(dc,0,452); CloseFigure(dc); EndPath(dc); FillPath(dc);
+    };
+    ridge(RGB(236,145,130),206,{180,222},{202,100},{370,149},{580,213},{618,75},{802,124});
+    ridge(RGB(198,81,97),120,{185,72},{260,278},{446,237},{568,212},{710,177},{802,195});
+    ridge(RGB(129,42,76),277,{200,146},{304,350},{526,262},{642,225},{738,156},{802,167});
+    ridge(RGB(72,35,62),229,{165,173},{332,378},{568,337},{678,318},{766,263},{802,280});
+    ridge(RGB(40,30,49),375,{125,277},{348,306},{490,369},{608,420},{705,368},{802,334});
+    RestoreDC(dc,saved);
+}
+
+inline void drawMeter(const DRAWITEMSTRUCT& d,unsigned level,bool contrast) {
+    auto dc=d.hDC;
+    int saved=SaveDC(dc);
+    FillRect(dc,&d.rcItem,GetSysColorBrush(contrast?COLOR_BTNFACE:COLOR_WINDOW));
+    for (int i=0;i<12;i++) {
+        auto w=d.rcItem.right, h=d.rcItem.bottom;
+        RECT bar{i*w/12,h/5,(i+1)*w/12-2,h-h/5};
+        bool active=level*12>unsigned(i*100);
+        SetDCBrushColor(dc,contrast ? GetSysColor(active?COLOR_BTNTEXT:COLOR_BTNFACE) :
+            active ? RGB(188,30,73) : RGB(231,227,230));
+        FillRect(dc,&bar,reinterpret_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+    }
+    RestoreDC(dc,saved);
 }
 
 } // namespace bloom::start

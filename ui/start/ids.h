@@ -30,3 +30,7 @@
 #define AUDIO_HINT 128
 #define OPTIONS_TITLE 129
 #define DISPLAY_LABEL 130
+
+#define VIEW_LABEL 131
+#define MIC_BAR 132
+#define MIX_BAR 133
