@@ -157,11 +157,11 @@ class Panel {
         if (denied(CAMERA) || denied(MIC) || denied(MIX))
             status(L"Uncheck unavailable sources or allow access in Windows and try again.");
         else if (!take.display)
-            status(choices.empty() ? L"Choose the screen you want to share." :
+            status(choices.empty() ? L"Choose the screen you want to record." :
                 index(DISPLAY)<0 ? L"Select the matching display number." : L"Confirm the display number to continue.");
         else if (!enough()) status(L"Change folder to save on another drive.");
         else if (!checked(CONSENT)) status(L"Review your choices, then confirm them above.");
-        else status(L"Ready. We will check your stop shortcut first.");
+        else status(L"Ready. Test the stop shortcut next.");
     }
     void meters() {
         if (take.camera && !session) InvalidateRect(item(PREVIEW), nullptr, FALSE);
@@ -255,7 +255,7 @@ class Panel {
         SetDlgItemTextW(window,CONFIRM,L"Confirm screen");
         SetDlgItemTextW(window,VIEW_LABEL,session ? L"Preview paused during setup" :
             denied(CAMERA) ? L"Camera unavailable" :
-            !take.camera ? L"Sample screen. Your camera is off." :
+            !take.camera ? L"Sample layout with camera off" :
             take.scene==Scene::screen ? L"Camera preview. Hidden in the video." :
             take.scene==Scene::presenter ? L"Camera preview for presenter mode" :
             L"Sample screen with your camera");
