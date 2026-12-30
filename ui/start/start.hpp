@@ -2,6 +2,7 @@
 #include <windows.h>
 #include "ids.h"
 #include "paint.hpp"
+#include "interaction.hpp"
 #ifdef _MSC_VER
 #pragma comment(linker, "/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 #endif
@@ -93,23 +94,30 @@ class Panel {
     HFONT heading{}, section{};
     bool contrast{};
     unsigned levels[2]{};
-    int heat[6]{};
+    Transition heat[6]{};
+    CheckRow rows[6]{};
+    static constexpr int checks[]{CAMERA,MIC,MIX,CLICKS,MOTION,CONSENT};
     static constexpr int actions[]{PICK, CONFIRM, FOLDER, OPEN_PROJECT, RECORD_TAKE, IDCANCEL};
     void hover() {
         POINT cursor{};
-        if (!GetCursorPos(&cursor)) return;
-        HWND over=WindowFromPoint(cursor);
+        HWND over=GetCursorPos(&cursor)?WindowFromPoint(cursor):nullptr;
+        auto now=GetTickCount64();
         bool moving=false;
-        for (int i=0;i<6;++i) {
+        for(int i=0;i<6;++i) {
             HWND button=item(actions[i]);
-            int target=button==over && IsWindowEnabled(button) ? 100 : 0;
-            if (target==heat[i]) continue;
-            int delta=target-heat[i];
-            heat[i]+=take.options.reduced ? delta : (std::clamp)(delta,-14,14);
-            moving |= heat[i]!=target;
-            InvalidateRect(button,nullptr,FALSE);
+            HWND row=item(checks[i]);
+            auto target=[&](HWND child){return over==child && IsWindowEnabled(child)?100:0;};
+            auto& visual=rows[i];
+            if(heat[i].advance(target(button),now,take.options.reduced))
+                InvalidateRect(button,nullptr,FALSE);
+            bool changed=visual.hover.advance(target(row),now,take.options.reduced);
+            bool on=checked(checks[i]);
+            if(visual.mark.advance(on?100:0,now,!on || take.options.reduced)) changed=true;
+            if(changed) InvalidateRect(row,nullptr,FALSE);
+            moving |= heat[i].moving() || visual.hover.moving() || visual.mark.moving();
         }
-        if (!moving) KillTimer(window,2);
+        if(moving) SetTimer(window,2,16,nullptr);
+        else KillTimer(window,2);
     }
     Folder folder;
     std::vector<Display> choices;
@@ -265,6 +273,10 @@ class Panel {
         SetDlgItemTextW(window, CAMERA, checked(CAMERA) && !take.camera ? L"Camera unavailable" : L"Camera");
         SetDlgItemTextW(window, MIC, checked(MIC) && !take.mic ? L"Mic unavailable" : L"Microphone");
         SetDlgItemTextW(window, MIX, checked(MIX) && !take.mix ? L"Sound unavailable" : L"Computer audio");
+        if(!contrast) {
+            for(int i=0;i<3;++i) rows[i].unavailable=denied(checks[i]);
+            hover();
+        }
         SetDlgItemTextW(window, DESTINATION, folder.path.c_str());
         wstring capacity = !folder.id ? L"Choose a local folder." :
             !enough() ? L"Low disk space. Choose another drive or free at least " +
@@ -453,6 +465,8 @@ class Panel {
         if (contrast) ShowWindow(item(BRAND_MARK), SW_HIDE);
         else for (int id : {PICK, CONFIRM, FOLDER, OPEN_PROJECT, RECORD_TAKE, IDCANCEL})
             SendMessageW(item(id), BM_SETSTYLE, BS_OWNERDRAW, TRUE);
+        if (!contrast) for(int i=0;i<6;++i)
+            SetWindowSubclass(item(checks[i]),CheckRow::proc,1,reinterpret_cast<DWORD_PTR>(&rows[i]));
         folder = host.destination(window, false);
         for (auto label : {L"Off", L"3 seconds", L"5 seconds"}) add(DELAY, label);
         select(DELAY, take.options.seconds == 5 ? 2 : take.options.seconds == 0 ? 0 : 1);
@@ -521,7 +535,7 @@ class Panel {
             }
             if (data.CtlType==ODT_BUTTON) {
                 for(int i=0;i<6;++i) if (wp==WPARAM(actions[i])) {
-                    paintAction(data, wp==RECORD_TAKE,self->heat[i]); return TRUE;
+                    paintAction(data, wp==RECORD_TAKE,self->heat[i].value); return TRUE;
                 }
                 return FALSE;
             }
@@ -555,7 +569,7 @@ public:
                                   nullptr, proc, LPARAM(this));
     }
     bool translate(MSG& msg) {
-        if (window && !contrast && msg.message==WM_MOUSEMOVE && !modal) SetTimer(window,2,16,nullptr);
+        if (window && !contrast && msg.message==WM_MOUSEMOVE && !modal) hover();
         bool handled = window && IsDialogMessageW(window, &msg);
         if (window && (msg.message == WM_KEYDOWN || msg.message == WM_KEYUP)) ensureFocus();
         return handled;

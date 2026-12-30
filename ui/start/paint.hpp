@@ -7,9 +7,8 @@ inline void paintAction(const DRAWITEMSTRUCT& d, bool primary, int heat) {
     HDC dc = d.hDC;
     const int saved = SaveDC(dc);
     if (!saved) return;
-    const RECT box = d.rcItem;
+    RECT box = d.rcItem;
     const int h = box.bottom - box.top;
-    const int w = box.right - box.left;
     const bool disabled = (d.itemState & (ODS_DISABLED | ODS_GRAYED)) != 0;
     const bool pressed = (d.itemState & ODS_SELECTED) != 0 && !disabled;
     const bool focus = (d.itemState & ODS_FOCUS) && !(d.itemState & ODS_NOFOCUSRECT);
@@ -29,9 +28,10 @@ inline void paintAction(const DRAWITEMSTRUCT& d, bool primary, int heat) {
     FillRect(dc, &box, reinterpret_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)));
     SelectObject(dc, GetStockObject(DC_BRUSH));
     SelectObject(dc, GetStockObject(DC_PEN));
+    if (pressed) InflateRect(&box,-1,-1);
     SetDCBrushColor(dc, fill);
     SetDCPenColor(dc, edge);
-    RoundRect(dc, box.left, box.top, box.right, box.bottom, h/2, h/2);
+    RoundRect(dc, box.left, box.top, box.right, box.bottom, h/3, h/3);
 
     const auto font = SendMessageW(d.hwndItem, WM_GETFONT, 0, 0);
     if (font) SelectObject(dc, reinterpret_cast<HFONT>(font));
@@ -43,7 +43,7 @@ inline void paintAction(const DRAWITEMSTRUCT& d, bool primary, int heat) {
     if (d.itemState & ODS_NOACCEL) flags |= DT_HIDEPREFIX;
     RECT content = box;
     InflateRect(&content, -h/6, 0);
-    if (pressed) OffsetRect(&content, 0, 1);
+    
     if (primary) {
         RECT measured{};
         DrawTextW(dc, label, -1, &measured, DT_CALCRECT | DT_SINGLELINE);
@@ -51,7 +51,7 @@ inline void paintAction(const DRAWITEMSTRUCT& d, bool primary, int heat) {
         const int lead = diameter + h/5;
         const int width = measured.right + lead;
         if (width <= content.right - content.left) {
-            const int x = box.left + (w-width)/2;
+            const int x = box.left + (box.right-box.left-width)/2;
             const int y = content.top + (h-diameter)/2;
             SetDCBrushColor(dc, ink);
             SelectObject(dc, GetStockObject(NULL_PEN));

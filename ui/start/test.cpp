@@ -101,6 +101,7 @@ int main() {
     for (int i = 0; i < 8; ++i) key(VK_TAB);
     click(MIC);
     click(CONSENT);
+    Sleep(175); SendMessageW(w,WM_TIMER,2,0);
     ShowWindow(GetDlgItem(w,OPEN_PROJECT),SW_HIDE);
     SetFocus(GetDlgItem(w,RECORD_TAKE));
     RedrawWindow(w,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN|RDW_UPDATENOW);
