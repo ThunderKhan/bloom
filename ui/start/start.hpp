@@ -1,6 +1,7 @@
 #pragma once
 #include <windows.h>
 #include "ids.h"
+#include "paint.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <optional>
@@ -86,7 +87,8 @@ protected:
 class Panel {
     Host& host;
     HWND window{};
-    HFONT heading{};
+    HFONT heading{}, section{};
+    bool contrast{};
     Folder folder;
     std::vector<Display> choices;
     Selection take;
@@ -125,6 +127,20 @@ class Panel {
                checked(CAMERA) == bool(take.camera) && checked(MIC) == bool(take.mic) &&
                checked(MIX) == bool(take.mix);
     }
+    bool denied(int id) const {
+        return checked(id) && !(id==CAMERA ? take.camera : id==MIC ? take.mic : take.mix);
+    }
+    void guide() {
+        if (session || finished) return;
+        if (denied(CAMERA) || denied(MIC) || denied(MIX))
+            status(L"Uncheck unavailable sources to continue, or check Windows permissions and retry.");
+        else if (!take.display)
+            status(choices.empty() ? L"Choose a display to begin." :
+                index(DISPLAY)<0 ? L"Select the matching display number." : L"Confirm the display number to continue.");
+        else if (!enough()) status(L"Choose a local folder with more free space using Save to.");
+        else if (!checked(CONSENT)) status(L"Review your sources and tick the confirmation box above.");
+        else status(L"Ready to record. You can cancel during the countdown.");
+    }
     void meters() {
         InvalidateRect(item(PREVIEW), nullptr, TRUE);
         auto meter = [&](int id, Token token) {
@@ -150,11 +166,12 @@ class Panel {
         SetDlgItemTextW(window, MIX, checked(MIX) && !take.mix ? L"Mix unavailable" : L"Playback mix");
         SetDlgItemTextW(window, DESTINATION, folder.path.c_str());
         wstring capacity = !folder.id ? L"Choose a local folder." :
-            !enough() ? L"Low disk space. Free space or choose another folder." :
+            !enough() ? L"Low disk space. Choose another drive or free at least " +
+              to_wstring((reserve + take.groupBudget() - folder.freeBytes + 1048575) >> 20) + L" MB." :
             L"Approx. " + to_wstring((folder.freeBytes - reserve) / take.groupBudget() / 12) +
             L" min available after reserve";
         SetDlgItemTextW(window, SPACE_LEFT, capacity.c_str());
-        wstring summary = L"No display confirmed";
+        wstring summary = L"No display selected";
         for (auto& d : choices) if (take.display && d.id == take.display) summary = d.label();
         if (take.camera) summary += L" + camera";
         if (take.mic) summary += L" + microphone";
@@ -276,6 +293,8 @@ class Panel {
         }
         modal = false;
         refresh();
+        if (id != PICK && id != OPEN_PROJECT && id != RECORD_TAKE &&
+            (id != CONFIRM || take.display)) guide();
     }
     void scroll(int pos) {
         SCROLLINFO info{sizeof(info), SIF_POS};
@@ -303,14 +322,26 @@ class Panel {
         MONITORINFO monitor{sizeof(monitor)};
         GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor);
         auto work = monitor.rcWork;
-        SetWindowPos(window, nullptr, work.left, work.top, r.right - r.left,
-                     (std::min)(r.bottom - r.top, work.bottom - work.top), SWP_NOZORDER);
+        auto width = r.right-r.left;
+        auto height = (std::min)(r.bottom-r.top, work.bottom-work.top);
+        SetWindowPos(window, nullptr, work.left+(work.right-work.left-width)/2,
+                     work.top+(work.bottom-work.top-height)/2, width, height, SWP_NOZORDER);
         GetClientRect(window, &client);
         SCROLLINFO info{sizeof(info), SIF_RANGE | SIF_PAGE, 0, fullHeight - 1, UINT(client.bottom)};
         SetScrollInfo(window, SB_VERT, &info, TRUE);
         heading = CreateFontW(-MulDiv(20, GetDpiForWindow(window), 96), 0, 0, 0, FW_SEMIBOLD,
             FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
         SendMessageW(item(HEADING), WM_SETFONT, WPARAM(heading), TRUE);
+        HIGHCONTRASTW hc{sizeof(hc)};
+        contrast = SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0) &&
+                   (hc.dwFlags & HCF_HIGHCONTRASTON);
+        section = CreateFontW(-MulDiv(14, GetDpiForWindow(window), 96), 0, 0, 0, FW_SEMIBOLD,
+            FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+        for (int id : {SCREEN_TITLE, INPUT_TITLE, OPTIONS_TITLE, RECORD_TAKE})
+            SendMessageW(item(id), WM_SETFONT, WPARAM(section), TRUE);
+        if (contrast) ShowWindow(item(BRAND_MARK), SW_HIDE);
+        else for (int id : {PICK, CONFIRM, FOLDER, OPEN_PROJECT, RECORD_TAKE, IDCANCEL})
+            SendMessageW(item(id), BM_SETSTYLE, BS_OWNERDRAW, TRUE);
         folder = host.destination(window, false);
         for (auto label : {L"Off", L"3 seconds", L"5 seconds"}) add(DELAY, label);
         select(DELAY, take.options.seconds == 5 ? 2 : take.options.seconds == 0 ? 0 : 1);
@@ -349,16 +380,39 @@ class Panel {
             }
             return TRUE;
         }
+        case WM_CTLCOLORDLG:
+            if (!self->contrast) return INT_PTR(GetStockObject(WHITE_BRUSH));
+            return FALSE;
+        case WM_CTLCOLORBTN:
+        case WM_CTLCOLORSTATIC: {
+            if (self->contrast) return FALSE;
+            HDC dc = reinterpret_cast<HDC>(wp);
+            HWND control = reinterpret_cast<HWND>(lp);
+            int id = GetDlgCtrlID(control);
+            bool warning = (id==SPACE_LEFT && !self->enough()) ||
+                ((id==MIC || id==CAMERA || id==MIX) && self->denied(id));
+            bool hint = id==AUDIO_HINT || id==SCREEN_HINT || id==LOCAL_HINT || id==SPACE_LEFT;
+            SetTextColor(dc, warning ? RGB(170,30,56) : hint ? RGB(91,86,104) : RGB(36,31,47));
+            SetBkColor(dc, RGB(255,255,255));
+            return INT_PTR(GetStockObject(WHITE_BRUSH));
+        }
         case WM_DRAWITEM: {
+            auto& data = *reinterpret_cast<DRAWITEMSTRUCT*>(lp);
+            if (wp==BRAND_MARK) { paintBrand(data); return TRUE; }
+            if (data.CtlType==ODT_BUTTON) { paintAction(data, wp==RECORD_TAKE); return TRUE; }
             if (wp != PREVIEW) return FALSE;
             auto& draw = *reinterpret_cast<DRAWITEMSTRUCT*>(lp);
-            FillRect(draw.hDC, &draw.rcItem, GetSysColorBrush(COLOR_WINDOW));
+            if (self->contrast) FillRect(draw.hDC, &draw.rcItem, GetSysColorBrush(COLOR_WINDOW));
+            else {
+                SetDCBrushColor(draw.hDC, RGB(39,34,51));
+                FillRect(draw.hDC, &draw.rcItem, reinterpret_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+            }
             if (self->take.camera && !self->session)
                 self->host.draw(self->take.camera, draw.hDC, draw.rcItem);
             else {
-                SetTextColor(draw.hDC, GetSysColor(COLOR_WINDOWTEXT));
+                SetTextColor(draw.hDC, self->contrast ? GetSysColor(COLOR_WINDOWTEXT) : RGB(249,245,255));
                 SetBkMode(draw.hDC, TRANSPARENT);
-                DrawTextW(draw.hDC, L"Preview off", -1, &draw.rcItem,
+                DrawTextW(draw.hDC, self->denied(CAMERA) ? L"Camera unavailable" : L"Camera preview off", -1, &draw.rcItem,
                           DT_SINGLELINE | DT_CENTER | DT_VCENTER);
             }
             return TRUE;
@@ -369,6 +423,7 @@ class Panel {
                 self->host.cancel(self->session);
             self->closeInputs();
             DeleteObject(self->heading);
+            DeleteObject(self->section);
             self->window = nullptr;
             return TRUE;
         }

@@ -130,6 +130,8 @@ public:
         SetWindowLongPtrW(owner,GWLP_USERDATA,LONG_PTR(this));
         panel=setup.create();
         need(panel && SetTimer(owner,1,30,nullptr));
+        // Project opening belongs to the studio, unavailable in the trial.
+        ShowWindow(GetDlgItem(panel,OPEN_PROJECT),SW_HIDE);
         ShowWindow(panel,SW_SHOW);
         MSG msg{};
         while((job || IsWindow(panel)) && GetMessageW(&msg,nullptr,0,0)>0) {

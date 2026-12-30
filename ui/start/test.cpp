@@ -86,7 +86,15 @@ int main() {
         SendMessageW(owner, WM_COMMAND, MAKEWPARAM(id, CBN_SELCHANGE), LPARAM(control));
     };
     assert(!recordable());
+    assert(label(STATUS_TEXT).find(L"Choose") != wstring::npos);
+    RECT bounds{}, actions{};
+    GetClientRect(w,&bounds);
+    GetWindowRect(GetDlgItem(w,RECORD_TAKE),&actions);
+    MapWindowPoints(nullptr,w,reinterpret_cast<POINT*>(&actions),2);
+    assert(actions.right<=bounds.right);
+    if (!(GetWindowLongW(w,GWL_STYLE)&WS_VSCROLL)) assert(actions.bottom<=bounds.bottom);
     choose();
+    assert(label(STATUS_TEXT).find(L"confirmation") != wstring::npos);
     assert(GetFocus() == GetDlgItem(w, CAMERA));
     for (int i = 0; i < 8; ++i) key(VK_TAB);
     space(CONSENT);
@@ -123,6 +131,7 @@ int main() {
     assert(!host.previews && !recordable() && IsDlgButtonChecked(w, MIC));
     click(FOLDER);
     assert(label(MIC) == L"Mic unavailable");
+    assert(label(STATUS_TEXT).find(L"Uncheck") != wstring::npos);
     click(MIX);
     assert(IsDlgButtonChecked(w, MIC) && IsDlgButtonChecked(w, MIX));
     assert(label(MIC) == L"Mic unavailable" && label(MIX) == L"Mix unavailable");
