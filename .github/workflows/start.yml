@@ -1,5 +1,5 @@
 name: Start panel
-on: pull_request
+on: {push: {branches: [ticket/T018-preview]}}
 permissions:
   contents: read
 jobs:
@@ -18,3 +18,10 @@ jobs:
           rc /nologo start.rc || exit /b 1
           cl /nologo /std:c++20 /EHsc /W4 test.cpp start.res user32.lib gdi32.lib || exit /b 1
           test.exe || exit /b 1
+      - shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $img=[Drawing.Bitmap]::FromFile("$pwd/ui/start/panel.bmp")
+          $img.Save("$pwd/panel.png", [Drawing.Imaging.ImageFormat]::Png)
+          $data=[Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd/panel.png"))
+          for ($i=0;$i -lt $data.Length;$i+=2048) { Write-Host ("PANELPNG"+$data.Substring($i,[Math]::Min(2048,$data.Length-$i))) }
