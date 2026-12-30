@@ -96,6 +96,7 @@ class Panel {
     unsigned levels[2]{};
     UINT_PTR animationTimer{};
     Transition heat[6]{};
+    Canvas canvas;
     CheckRow rows[6]{};
     static constexpr int checks[]{CAMERA,MIC,MIX,CLICKS,MOTION,CONSENT};
     static constexpr int actions[]{PICK, CONFIRM, FOLDER, OPEN_PROJECT, RECORD_TAKE, IDCANCEL};
@@ -481,8 +482,10 @@ class Panel {
         for(int i=1;i<=2;++i)
             SetWindowPos(item(checks[i]),nullptr,anchor.left,anchor.top+i*rowHeight,0,0,
                          SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);
-        if (!contrast) for(int i=0;i<6;++i)
+        if (!contrast) for(int i=0;i<6;++i) {
+            rows[i].canvas=&canvas;
             SetWindowSubclass(item(checks[i]),CheckRow::proc,1,reinterpret_cast<DWORD_PTR>(&rows[i]));
+        }
         folder = host.destination(window, false);
         for (auto label : {L"Off", L"3 seconds", L"5 seconds"}) add(DELAY, label);
         select(DELAY, take.options.seconds == 5 ? 2 : take.options.seconds == 0 ? 0 : 1);
@@ -544,14 +547,14 @@ class Panel {
         }
         case WM_DRAWITEM: {
             auto& data = *reinterpret_cast<DRAWITEMSTRUCT*>(lp);
-            if (wp==BRAND_MARK) { paintBrand(data); return TRUE; }
+            if (wp==BRAND_MARK) { paintBrand(self->canvas,data); return TRUE; }
             if (wp==MIC_BAR || wp==MIX_BAR) {
                 drawMeter(data,self->levels[wp==MIX_BAR],self->contrast);
                 return TRUE;
             }
             if (data.CtlType==ODT_BUTTON) {
                 for(int i=0;i<6;++i) if (wp==WPARAM(actions[i])) {
-                    paintAction(data, wp==RECORD_TAKE,self->heat[i].value); return TRUE;
+                    paintAction(self->canvas,data, wp==RECORD_TAKE,self->heat[i].value); return TRUE;
                 }
                 return FALSE;
             }

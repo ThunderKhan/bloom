@@ -1,9 +1,9 @@
 #pragma once
-#include <windows.h>
+#include "canvas.hpp"
 
 namespace bloom::start {
 
-inline void paintAction(const DRAWITEMSTRUCT& d, bool primary, int heat) {
+inline void paintAction(Canvas& canvas, const DRAWITEMSTRUCT& d, bool primary, int heat) {
     HDC dc = d.hDC;
     const int saved = SaveDC(dc);
     if (!saved) return;
@@ -44,53 +44,42 @@ inline void paintAction(const DRAWITEMSTRUCT& d, bool primary, int heat) {
     RECT content = box;
     InflateRect(&content, -h/6, 0);
     const bool screen=d.CtlID==PICK, folder=d.CtlID==FOLDER;
-    if (primary || screen || folder) {
-        RECT measured{};
-        DrawTextW(dc, label, -1, &measured, DT_CALCRECT | DT_SINGLELINE);
-        const int diameter = primary ? h/4 : MulDiv(16,GetDpiForWindow(d.hwndItem),96);
-        const int lead = diameter + h/5;
-        const int width = measured.right + lead;
-        if (width <= content.right - content.left) {
-            const int x = box.left + (box.right-box.left-width)/2;
-            const int y = content.top + (h-diameter)/2;
-            if(primary) {
-                SetDCBrushColor(dc, ink);
-                SelectObject(dc, GetStockObject(NULL_PEN));
-                Ellipse(dc, x, y, x+diameter, y+diameter);
-            } else {
-                int size=diameter;
-                auto pen=CreatePen(PS_SOLID,(size+6)/12,disabled ? ink : tint(ink,RGB(185,24,72)));
-                auto old=SelectObject(dc,pen);
-                SelectObject(dc,GetStockObject(NULL_BRUSH));
-                if(screen) {
-                    RoundRect(dc,x,y,x+size,y+size*3/4,4,4);
-                    MoveToEx(dc,x+size/2,y+size*3/4,nullptr);
-                    LineTo(dc,x+size/2,y+size-1);
-                    MoveToEx(dc,x+size/4,y+size-1,nullptr);
-                    LineTo(dc,x+size*3/4+1,y+size-1);
-                } else {
-                    POINT path[]{{x,y+size/8},{x+size/3,y+size/8},{x+size/2,y+size/3},
-                        {x+size-1,y+size/3},{x+size-1,y+size*7/8},{x,y+size*7/8},{x,y+size/8}};
-                    Polyline(dc,path,7);
-                }
-                SelectObject(dc,old); DeleteObject(pen);
-            }
-            content.left += lead;
+    RECT measured{};
+    DrawTextW(dc,label,-1,&measured,DT_CALCRECT|DT_SINGLELINE);
+    float dpi=GetDpiForWindow(d.hwndItem)/96.f;
+    int diameter=primary ? h/4 : int(17*dpi);
+    int lead=diameter+int(8*dpi);
+    bool icon=(primary||screen||folder) && measured.right+lead<=content.right-content.left;
+    if(canvas.paint(dc,d.rcItem,[&](Canvas& c){
+        float x=float(box.left),y=float(box.top),w=float(box.right-box.left),height=float(box.bottom-box.top);
+        float ring=focus ? 2*dpi : 0;
+        c.rect(x,y,w,height,7*dpi,fill,focus && !primary ? RGB(177,22,68) : edge,
+               primary ? 0.f : focus ? ring : dpi);
+        if (focus && primary) {
+            float pad=3*dpi;
+            c.rect(x+pad,y+pad,w-2*pad,height-2*pad,5*dpi,fill,white,1.6f*dpi);
         }
-    }
-    DrawTextW(dc, label, -1, &content, flags | DT_END_ELLIPSIS);
-    if (focus) {
-        RECT ring = box;
-        InflateRect(&ring, -h/9, -h/9);
-        SelectObject(dc, GetStockObject(NULL_BRUSH));
-        SelectObject(dc, GetStockObject(DC_PEN));
-        SetDCPenColor(dc, primary ? white : RGB(194,31,80));
-        RoundRect(dc, ring.left, ring.top, ring.right, ring.bottom, h/3, h/3);
-    }
-    RestoreDC(dc, saved);
+        if(!icon) return;
+        float a=x+(w-measured.right-lead)/2,b=y+(height-diameter)/2;
+        float u=diameter/16.f;
+        auto stroke=disabled?ink:tint(ink,RGB(185,24,72));
+        auto line=[&](float l,float t,float r,float end){ c.line(a+l*u,b+t*u,a+r*u,b+end*u,stroke,1.4f*u); };
+        if(primary) c.circle(a+8*u,b+8*u,8*u,ink);
+        else if(screen) {
+            c.rect(a,b+u,16*u,11*u,1.6f*u,fill,stroke,1.4f*u);
+            line(8,12,8,15); line(5,15,11,15);
+        } else {
+            line(1,3,6,3); line(6,3,8,5); line(8,5,15,5); line(15,5,15,14);
+            line(15,14,1,14); line(1,14,1,3);
+        }
+    })) {
+        if(icon) content.left+=lead;
+    } else if(focus) DrawFocusRect(dc,&content);
+    DrawTextW(dc,label,-1,&content,flags|DT_END_ELLIPSIS);
+    RestoreDC(dc,saved);
 }
 
-inline void paintBrand(const DRAWITEMSTRUCT& d) {
+inline void paintBrand(Canvas& canvas, const DRAWITEMSTRUCT& d) {
     HDC dc = d.hDC;
     const int saved = SaveDC(dc);
     if (!saved) return;
@@ -102,7 +91,13 @@ inline void paintBrand(const DRAWITEMSTRUCT& d) {
     SelectObject(dc, GetStockObject(DC_BRUSH));
     SelectObject(dc, GetStockObject(NULL_PEN));
     // Six petals on a 100-unit grid surrounding a recording light.
+    auto petals=[&](Canvas* vector){
     auto circle = [&](int dx, int dy, int radius, COLORREF color) {
+        if(vector) {
+            float unit=size/100.f;
+            vector->circle(cx+dx*unit,cy+dy*unit,radius*unit,color);
+            return;
+        }
         SetDCBrushColor(dc, color);
         Ellipse(dc, cx + MulDiv(dx-radius,size,100), cy + MulDiv(dy-radius,size,100),
                     cx + MulDiv(dx+radius,size,100), cy + MulDiv(dy+radius,size,100));
@@ -115,6 +110,8 @@ inline void paintBrand(const DRAWITEMSTRUCT& d) {
     circle(-25,-14,19,RGB(222,52,117));
     circle(0,0,17,RGB(255,255,255));
     circle(0,0,10,RGB(194,31,80));
+    };
+    if(!canvas.paint(dc,box,[&](Canvas& c){ petals(&c); })) petals(nullptr);
     RestoreDC(dc, saved);
 }
 
