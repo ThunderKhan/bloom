@@ -194,7 +194,7 @@ class Panel {
         RECT box=d.rcItem;
         int width=box.right,height=box.bottom;
         bool live=take.camera && !session;
-        if (contrast) {
+        if (contrast && !(live && take.scene==Scene::screen)) {
             FillRect(d.hDC,&box,GetSysColorBrush(COLOR_WINDOW));
             if (live) host.draw(take.camera,d.hDC,box);
             else {
@@ -205,16 +205,22 @@ class Panel {
             return;
         }
         HDC dc=CreateCompatibleDC(d.hDC);
-        HBITMAP bitmap=CreateCompatibleBitmap(d.hDC,width,height);
+        if(width<4 || height<4) { if(dc) DeleteDC(dc); return; }
+        BITMAPINFO info{};
+        info.bmiHeader={sizeof(BITMAPINFOHEADER),width,-height,1,32,BI_RGB};
+        void* bits=nullptr;
+        HBITMAP bitmap=CreateDIBSection(d.hDC,&info,DIB_RGB_COLORS,&bits,nullptr,0);
         if (!dc || !bitmap) { if(dc) DeleteDC(dc); if(bitmap) DeleteObject(bitmap); return; }
         auto old=SelectObject(dc,bitmap);
         FillRect(dc,&box,reinterpret_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)));
-        int corner=MulDiv(20,GetDpiForWindow(window),96);
-        auto corners=CreateRoundRectRgn(0,0,width+1,height+1,corner,corner);
-        SelectClipRgn(dc,corners);
-        DeleteObject(corners);
+        int unit=MulDiv(4,GetDpiForWindow(window),96);
+        int corner=(std::min)({width/2,height/2,MulDiv(10,GetDpiForWindow(window),96)});
+        int size=height*2/5;
+        int margin=3*unit;
+        int x=width-size-margin,y=height-size-margin;
+        bool bubble=live && take.scene==Scene::bubble && x>=unit && y>=unit;
         auto dark=[&](RECT r){
-            SetDCBrushColor(dc,RGB(39,34,44));
+            SetDCBrushColor(dc,contrast ? GetSysColor(COLOR_WINDOW) : RGB(39,34,44));
             FillRect(dc,&r,reinterpret_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
         };
         if (session && countdown) {
@@ -228,21 +234,23 @@ class Panel {
         } else if (!live) landscape(canvas,dc,box);
         else if (take.scene==Scene::screen) {
             int split=height*7/10;
-            landscape(canvas,dc,{0,0,width,split});
+            if(contrast) {
+                RECT top{0,0,width,split};
+                dark(top);
+                SetTextColor(dc,GetSysColor(COLOR_WINDOWTEXT));
+                SetBkMode(dc,TRANSPARENT);
+                DrawTextW(dc,L"Screen",-1,&top,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+            } else landscape(canvas,dc,{0,0,width,split});
             dark({0,split,width,height});
             int thumb=(height-split)*16/9;
             host.draw(take.camera,dc,{0,split,thumb,height});
             RECT label{thumb+8,split,width-4,height};
             SelectObject(dc,reinterpret_cast<HFONT>(SendMessageW(window,WM_GETFONT,0,0)));
-            SetTextColor(dc,RGB(255,255,255));
+            SetTextColor(dc,contrast?GetSysColor(COLOR_WINDOWTEXT):RGB(255,255,255));
             SetBkMode(dc,TRANSPARENT);
             DrawTextW(dc,L"Camera check",-1,&label,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
-        } else if (take.scene==Scene::bubble) {
+        } else if (bubble) {
             landscape(canvas,dc,box);
-            int size=height*2/5,x=width-size-12,y=height-size-12;
-            SelectObject(dc,GetStockObject(NULL_PEN));
-            SelectObject(dc,GetStockObject(WHITE_BRUSH));
-            Ellipse(dc,x-3,y-3,x+size+3,y+size+3);
             auto circle=CreateEllipticRgn(x,y,x+size,y+size);
             SelectClipRgn(dc,circle); DeleteObject(circle);
             dark(box);
@@ -255,6 +263,12 @@ class Panel {
         } else {
             dark(box);
             host.draw(take.camera,dc,box);
+        }
+        if (!contrast) {
+            GdiFlush();
+            auto pixels=static_cast<DWORD*>(bits);
+            if(bubble) bubbleRim(pixels,width,x,y,size,unit);
+            smoothCorners(pixels,width,height,corner);
         }
         BitBlt(d.hDC,0,0,width,height,dc,0,0,SRCCOPY);
         SelectObject(dc,old); DeleteObject(bitmap); DeleteDC(dc);

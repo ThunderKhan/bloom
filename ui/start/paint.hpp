@@ -1,5 +1,6 @@
 #pragma once
 #include "canvas.hpp"
+#include <cmath>
 
 namespace bloom::start {
 
@@ -115,6 +116,32 @@ inline void paintBrand(Canvas& canvas, const DRAWITEMSTRUCT& d) {
     RestoreDC(dc, saved);
 }
 
+
+// Blend just the boundary pixels of an opaque preview. This keeps camera
+// frames in their existing memory DC and never reads from the desktop.
+inline void whiteEdge(DWORD& pixel,float coverage) {
+    if(coverage<=0) return;
+    if(coverage>=1) { pixel=0xffffff; return; }
+    auto channel=[&](unsigned v){return DWORD(v+(255-v)*coverage+0.5f);};
+    pixel=channel(pixel&255) | (channel((pixel>>8)&255)<<8) | (channel((pixel>>16)&255)<<16);
+}
+inline void smoothCorners(DWORD* pixels,int w,int h,int radius) {
+    for(int y=0;y<radius;++y) for(int x=0;x<radius;++x) {
+        float alpha=std::hypot(radius-x-.5f,radius-y-.5f)-radius+.5f;
+        for(int row : {y,h-y-1}) {
+            whiteEdge(pixels[row*w+x],alpha);
+            whiteEdge(pixels[row*w+w-x-1],alpha);
+        }
+    }
+}
+inline void bubbleRim(DWORD* pixels,int width,int x,int y,int size,int stroke) {
+    float radius=size*.5f;
+    for(int j=-stroke;j<size+stroke;++j) for(int i=-stroke;i<size+stroke;++i) {
+        float dx=i+.5f-radius,dy=j+.5f-radius;
+        float d=std::hypot(dx,dy)-radius;
+        whiteEdge(pixels[(y+j)*width+x+i],d<0?d+stroke*.5f+.5f:stroke*.5f-d+.5f);
+    }
+}
 
 // A layout illustration only. The picker never supplies preview pixels.
 inline void landscape(Canvas& canvas,HDC dc, RECT box) {
