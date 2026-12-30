@@ -2,14 +2,18 @@
 #include "ids.h"
 
 START_PANEL DIALOGEX 0, 0, 424, 292
-STYLE DS_SETFONT | WS_CAPTION | WS_SYSMENU | WS_VSCROLL | WS_MINIMIZEBOX
+STYLE DS_SETFONT | WS_CAPTION | WS_SYSMENU | WS_VSCROLL | WS_HSCROLL | WS_MINIMIZEBOX
 CAPTION "Bloom  -  New recording"
 FONT 9, "Segoe UI"
 BEGIN
     CONTROL "", BRAND_MARK, "Static", SS_OWNERDRAW, 14, 8, 24, 18
     LTEXT "Bloom", HEADING, 42, 8, 122, 18
-    RTEXT "Saved on this device", LOCAL_HINT, 250, 12, 158, 12
+    RTEXT "Local recording", LOCAL_HINT, 250, 12, 158, 12
 
+    CONTROL "", -1, "Static", SS_ETCHEDHORZ, 16, 30, 392, 1
+    CONTROL "", -1, "Static", SS_ETCHEDHORZ, 16, 76, 392, 1
+    CONTROL "", -1, "Static", SS_ETCHEDHORZ, 16, 170, 392, 1
+    CONTROL "", -1, "Static", SS_ETCHEDHORZ, 16, 242, 392, 1
     LTEXT "Full display", SCREEN_TITLE, 16, 35, 105, 12
     LTEXT "Confirm the screen number. The entire display will be recorded.", SCREEN_HINT, 112, 35, 296, 12
     PUSHBUTTON "Choose display...", PICK, 16, 50, 102, 21
@@ -30,13 +34,13 @@ BEGIN
     AUTOCHECKBOX "Save click positions for zoom", CLICKS, 282, 94, 132, 18
     LTEXT "Layout", -1, 282, 116, 43, 12
     COMBOBOX LAYOUT, 327, 113, 81, 98, CBS_DROPDOWNLIST | WS_TABSTOP
-    PUSHBUTTON "Save to...", FOLDER, 16, 175, 77, 21
-    LTEXT "", DESTINATION, 102, 175, 306, 11, SS_PATHELLIPSIS | SS_NOPREFIX
-    LTEXT "", SPACE_LEFT, 102, 187, 306, 13
     LTEXT "Delay", -1, 282, 136, 43, 12
     COMBOBOX DELAY, 327, 133, 81, 86, CBS_DROPDOWNLIST | WS_TABSTOP
     AUTOCHECKBOX "Reduce motion", MOTION, 282, 150, 126, 18
 
+    PUSHBUTTON "Save to...", FOLDER, 16, 175, 77, 21
+    LTEXT "", DESTINATION, 102, 175, 306, 11, SS_PATHELLIPSIS | SS_NOPREFIX
+    LTEXT "", SPACE_LEFT, 102, 187, 306, 13
     LTEXT "", SUMMARY, 16, 206, 392, 13, SS_ENDELLIPSIS
     AUTOCHECKBOX "I confirm the folder and sources. Hidden video still records.", CONSENT, 16, 220, 392, 19
     LTEXT "", STATUS_TEXT, 16, 246, 392, 14, SS_ENDELLIPSIS

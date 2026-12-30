@@ -2,6 +2,9 @@
 #include <windows.h>
 #include "ids.h"
 #include "paint.hpp"
+#ifdef _MSC_VER
+#pragma comment(linker, "/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
+#endif
 #include <algorithm>
 #include <cstdint>
 #include <optional>
@@ -96,7 +99,7 @@ class Panel {
     std::optional<unsigned> countdown;
     Preferences preferred;
     bool lockedMotion, finished{}, cancelling{}, modal{};
-    int fullHeight{}, offset{};
+    int fullHeight{}, offset{}, left{};
     static constexpr uint64_t reserve = 512ULL << 20;
     static constexpr int delays[] = {0, 3, 5};
 
@@ -169,9 +172,9 @@ class Panel {
             !enough() ? L"Low disk space. Choose another drive or free at least " +
               to_wstring((reserve + take.groupBudget() - folder.freeBytes + 1048575) >> 20) + L" MB." :
             L"Approx. " + to_wstring((folder.freeBytes - reserve) / take.groupBudget() / 12) +
-            L" min available after reserve";
+            L" min available. Shared or synced folders may expose recordings.";
         SetDlgItemTextW(window, SPACE_LEFT, capacity.c_str());
-        wstring summary = L"No display selected";
+        wstring summary = choices.empty() ? L"No display selected" : L"Display confirmation pending";
         for (auto& d : choices) if (take.display && d.id == take.display) summary = d.label();
         if (take.camera) summary += L" + camera";
         if (take.mic) summary += L" + microphone";
@@ -296,13 +299,15 @@ class Panel {
         if (id != PICK && id != OPEN_PROJECT && id != RECORD_TAKE &&
             (id != CONFIRM || take.display)) guide();
     }
-    void scroll(int pos) {
+    void scroll(int pos, int axis=SB_VERT) {
         SCROLLINFO info{sizeof(info), SIF_POS};
         info.nPos = pos;
-        int next = SetScrollInfo(window, SB_VERT, &info, TRUE);
-        ScrollWindowEx(window, 0, offset - next, nullptr, nullptr, nullptr, nullptr,
-                       SW_SCROLLCHILDREN | SW_INVALIDATE | SW_ERASE);
-        offset = next;
+        int next = SetScrollInfo(window, axis, &info, TRUE);
+        int& current = axis==SB_VERT ? offset : left;
+        if (current == next) return;
+        ScrollWindow(window, axis==SB_HORZ ? current-next : 0,
+                     axis==SB_VERT ? current-next : 0, nullptr, nullptr);
+        current = next;
     }
     void ensureFocus() {
         HWND focus = GetFocus();
@@ -311,6 +316,9 @@ class Panel {
         GetWindowRect(focus, &r);
         MapWindowPoints(nullptr, window, reinterpret_cast<POINT*>(&r), 2);
         GetClientRect(window, &client);
+        if (r.left < 4) scroll(left + r.left - 4, SB_HORZ);
+        else if (r.right > client.right - 4 && r.right-r.left < client.right)
+            scroll(left + r.right - client.right + 4, SB_HORZ);
         if (r.top < 4) scroll(offset + r.top - 4);
         else if (r.bottom > client.bottom - 4) scroll(offset + r.bottom - client.bottom + 4);
     }
@@ -322,10 +330,14 @@ class Panel {
         MONITORINFO monitor{sizeof(monitor)};
         GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor);
         auto work = monitor.rcWork;
-        auto width = r.right-r.left;
+        auto fullWidth = client.right;
+        auto width = (std::min)(r.right-r.left, work.right-work.left);
         auto height = (std::min)(r.bottom-r.top, work.bottom-work.top);
         SetWindowPos(window, nullptr, work.left+(work.right-work.left-width)/2,
                      work.top+(work.bottom-work.top-height)/2, width, height, SWP_NOZORDER);
+        GetClientRect(window, &client);
+        SCROLLINFO horizontal{sizeof(horizontal), SIF_RANGE | SIF_PAGE, 0, fullWidth - 1, UINT(client.right)};
+        SetScrollInfo(window, SB_HORZ, &horizontal, TRUE);
         GetClientRect(window, &client);
         SCROLLINFO info{sizeof(info), SIF_RANGE | SIF_PAGE, 0, fullHeight - 1, UINT(client.bottom)};
         SetScrollInfo(window, SB_VERT, &info, TRUE);
@@ -368,15 +380,18 @@ class Panel {
         case WM_MOUSEWHEEL:
             self->scroll(self->offset - GET_WHEEL_DELTA_WPARAM(wp));
             return TRUE;
+        case WM_HSCROLL:
         case WM_VSCROLL: {
+            int axis = msg==WM_VSCROLL ? SB_VERT : SB_HORZ;
+            int current = axis==SB_VERT ? self->offset : self->left;
             SCROLLINFO info{sizeof(info), SIF_ALL};
-            GetScrollInfo(w, SB_VERT, &info);
+            GetScrollInfo(w, axis, &info);
             switch (LOWORD(wp)) {
-            case SB_THUMBTRACK: self->scroll(info.nTrackPos); break;
-            case SB_LINEUP: self->scroll(self->offset - 32); break;
-            case SB_LINEDOWN: self->scroll(self->offset + 32); break;
-            case SB_PAGEUP: self->scroll(self->offset - int(info.nPage)); break;
-            case SB_PAGEDOWN: self->scroll(self->offset + int(info.nPage)); break;
+            case SB_THUMBTRACK: self->scroll(info.nTrackPos,axis); break;
+            case SB_LINEUP: self->scroll(current - 32,axis); break;
+            case SB_LINEDOWN: self->scroll(current + 32,axis); break;
+            case SB_PAGEUP: self->scroll(current - int(info.nPage),axis); break;
+            case SB_PAGEDOWN: self->scroll(current + int(info.nPage),axis); break;
             }
             return TRUE;
         }

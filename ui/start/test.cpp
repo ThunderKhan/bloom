@@ -91,7 +91,7 @@ int main() {
     GetClientRect(w,&bounds);
     GetWindowRect(GetDlgItem(w,RECORD_TAKE),&actions);
     MapWindowPoints(nullptr,w,reinterpret_cast<POINT*>(&actions),2);
-    assert(actions.right<=bounds.right);
+    if (!(GetWindowLongW(w,GWL_STYLE)&WS_HSCROLL)) assert(actions.right<=bounds.right);
     if (!(GetWindowLongW(w,GWL_STYLE)&WS_VSCROLL)) assert(actions.bottom<=bounds.bottom);
     choose();
     assert(label(STATUS_TEXT).find(L"confirmation") != wstring::npos);
@@ -146,6 +146,8 @@ int main() {
     click(FOLDER);
     click(CONSENT);
     assert(!recordable());
+    assert(label(SPACE_LEFT).find(L"1 MB") != wstring::npos);
+    assert(label(STATUS_TEXT).find(L"Save to") != wstring::npos);
     ++host.free;
     click(FOLDER);
     click(CONSENT);
