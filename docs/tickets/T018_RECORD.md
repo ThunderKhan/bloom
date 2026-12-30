@@ -41,5 +41,5 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 - Baseline c2e9e89, code candidate 86f7560, [draft #26](https://github.com/ThunderKhan/bloom/pull/26).
 - [Windows synthetic run](https://github.com/ThunderKhan/bloom/actions/runs/52682430004) passed. See the [trial guide](../../host/record/README.md) for reproduction and expected outputs.
-- Independent scheduling review reproduced 192 of 192 selections at 20 ms lag. Sustained 42 ms extra lag exhausted the queue at 120 and 144 Hz.
+- Follow-up 6004aff protects the next due frame using the existing repeat slot. Independent simulation passed 32,400 selections at 20 and 42 ms lag across resume offsets and group boundaries. All 36 sustained 90 ms cases triggered overload. This is scheduling evidence only.
 - Overall verdict INCONCLUSIVE pending attended timing, six-minute take, loss tests and independent acceptance. No integration yet.

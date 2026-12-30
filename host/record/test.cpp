@@ -48,6 +48,21 @@ void sessionGuards() {
         }
         assert(!fast.dropped);
     }
+    // Preserve bounded failure when the consumer really cannot keep up.
+    Video slow;
+    slow.arm(1000000,0);
+    int inputIndex=0;
+    for(int frame=0;frame<=150;++frame) {
+        while(inputIndex*1000000LL/144<=pts(frame+1)+90000) {
+            slow.push(1000000+inputIndex*1000000LL/144,std::make_shared<Bytes>(1,BYTE(inputIndex)));
+            ++inputIndex;
+        }
+        assert(slow.frames.size()<=3);
+        try {
+            slow.at(1000000+pts(frame),1000000);
+            assert(frame<150);
+        } catch(Fault f) { assert(frame==150 && f==Fault::Overload); }
+    }
     Video resumed;
     resumed.arm(2000000,10000);
     auto due=std::make_shared<Bytes>(1,42);
