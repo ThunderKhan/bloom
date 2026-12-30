@@ -40,11 +40,11 @@ struct Request {
 template<class Pull,class Poll>
 bool save(Request r,Pull pull,Poll poll,fs::path& leftover) {
     leftover.clear();
-    require(r.durationUs>0 && r.durationUs<=INT64_MAX/48000);
+    require(r.durationUs>0 && r.durationUs<=(INT64_MAX-1000000)/48000);
     auto count=(r.durationUs*30+999999)/1000000;
     Directory project(r.project), parent(r.target.parent_path(),&project.id);
     auto name=r.target.filename().wstring();
-    require(r.target.extension()==L".mp4" && name.find_first_of(L":*?\"<>|")==name.npos &&
+    require(name.find(L'\0')==name.npos && r.target.extension()==L".mp4" && name.find_first_of(L":*?\"<>|")==name.npos &&
             r.target.native().size()<MAX_PATH,Failure::path);
     constexpr Time reserve=512LL<<20;
     auto space=[&](Time need) {

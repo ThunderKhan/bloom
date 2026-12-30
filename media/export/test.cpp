@@ -38,6 +38,11 @@ void test() {
     };
     r.target=project/"bad.mp4";
     reject(Failure::path,active);
+    r.target=root/"bad:stream.mp4";
+    reject(Failure::path,active);
+    assert(fs::create_directory(project/"child"));
+    r.target=project/"child"/"bad.mp4";
+    reject(Failure::path,active);
     r.target=out;
     int flush=0;
     reject(Failure::cancelled,[&](Phase p,Time,Time){return p==Phase::flush && ++flush==2;});

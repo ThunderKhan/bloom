@@ -13,10 +13,10 @@ for audio in (False, True):
     assert abs(float(video['duration']) - 4) <= 1/30
     decode = ['ffmpeg', '-v', 'error', '-xerror', '-i', path]
     frames = subprocess.check_output(decode + [
-        '-an', '-vf', 'scale=1:1', '-pix_fmt', 'gray', '-fps_mode', 'passthrough', '-f', 'rawvideo', '-'])
-    print(path, len(frames), frames[0], frames[-1], info['format']['duration'])
+        '-an', '-vf', 'crop=2:2:960:540,extractplanes=y,crop=1:1:0:0', '-pix_fmt', 'gray', '-fps_mode', 'passthrough', '-f', 'rawvideo', '-'])
+    print(video.get('color_range'), video.get('color_space'), path, len(frames), frames[0], frames[-1], info['format']['duration'])
     assert len(frames) == 120
-    assert all(abs(value - 30 - i) <= 6 for i, value in enumerate(frames))
+    assert all(abs(value - (16 + (30+i)*219/255)) <= 6 for i, value in enumerate(frames))
     if audio:
         track = next(s for s in streams if s['codec_name'] == 'aac')
         assert track['channels'] == 2 and track['sample_rate'] == '48000'

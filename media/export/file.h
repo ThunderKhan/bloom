@@ -27,7 +27,7 @@ struct Directory {
     FILE_ID_INFO id{};
     Directory(fs::path path,const FILE_ID_INFO* forbidden=nullptr) {
         auto drive=path.root_name().wstring();
-        require(path.is_absolute() && drive.size()==2 && drive[1]==':' &&
+        require(path.native().find(L'\0')==std::wstring::npos && path.is_absolute() && drive.size()==2 && drive[1]==':' &&
                 GetDriveTypeW(path.root_path().c_str())==DRIVE_FIXED,Failure::path);
         fs::path here=path.root_path();
         auto lock=[&] {
