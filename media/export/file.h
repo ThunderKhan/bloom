@@ -55,7 +55,7 @@ struct Directory {
 };
 
 // A seekable stream over the exclusive file. MF never resolves a writable path.
-struct Stream final : implements<Stream,IStream> {
+struct Stream : implements<Stream,IStream> {
     std::shared_ptr<handle> file;
     explicit Stream(std::shared_ptr<handle> h):file(std::move(h)) {}
     HRESULT STDMETHODCALLTYPE Read(void* p,ULONG n,ULONG* out) noexcept override {
