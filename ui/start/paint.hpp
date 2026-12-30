@@ -143,43 +143,6 @@ inline void bubbleRim(DWORD* pixels,int width,int x,int y,int size,int stroke) {
     }
 }
 
-// A layout illustration only. The picker never supplies preview pixels.
-inline void landscape(Canvas& canvas,HDC dc, RECT box) {
-    if (canvas.paint(dc,box,[&](Canvas& c){
-        float w=float(box.right-box.left),h=float(box.bottom-box.top);
-        c.rect(0,0,w,h,0,RGB(250,207,186),0,0);
-        c.circle(w*.72f,h*.30f,(w<h?w:h)*.18f,RGB(255,245,211));
-        c.ridge(w,h,RGB(236,145,130),206,{{180,222},{202,100},{370,149},{580,213},{618,75},{802,124}});
-        c.ridge(w,h,RGB(198,81,97),120,{{185,72},{260,278},{446,237},{568,212},{710,177},{802,195}});
-        c.ridge(w,h,RGB(129,42,76),277,{{200,146},{304,350},{526,262},{642,225},{738,156},{802,167}});
-        c.ridge(w,h,RGB(72,35,62),229,{{165,173},{332,378},{568,337},{678,318},{766,263},{802,280}});
-        c.ridge(w,h,RGB(40,30,49),375,{{125,277},{348,306},{490,369},{608,420},{705,368},{802,334}});
-    })) return;
-    int saved=SaveDC(dc);
-    IntersectClipRect(dc,box.left,box.top,box.right,box.bottom);
-    SetViewportOrgEx(dc,box.left,box.top,nullptr);
-    SetMapMode(dc,MM_ANISOTROPIC);
-    SetWindowExtEx(dc,800,450,nullptr);
-    SetViewportExtEx(dc,box.right-box.left,box.bottom-box.top,nullptr);
-    SelectObject(dc,GetStockObject(NULL_PEN));
-    SelectObject(dc,GetStockObject(DC_BRUSH));
-    auto fill=[&](COLORREF c){SetDCBrushColor(dc,c);};
-    fill(RGB(250,207,186)); Rectangle(dc,0,0,802,452);
-    fill(RGB(255,245,211)); Ellipse(dc,492,54,658,220);
-    auto ridge=[&](COLORREF color,int y, POINT a,POINT b,POINT c,POINT e,POINT f,POINT g){
-        fill(color);
-        POINT points[]{a,b,c,e,f,g};
-        BeginPath(dc); MoveToEx(dc,0,y,nullptr); PolyBezierTo(dc,points,6);
-        LineTo(dc,802,452); LineTo(dc,0,452); CloseFigure(dc); EndPath(dc); FillPath(dc);
-    };
-    ridge(RGB(236,145,130),206,{180,222},{202,100},{370,149},{580,213},{618,75},{802,124});
-    ridge(RGB(198,81,97),120,{185,72},{260,278},{446,237},{568,212},{710,177},{802,195});
-    ridge(RGB(129,42,76),277,{200,146},{304,350},{526,262},{642,225},{738,156},{802,167});
-    ridge(RGB(72,35,62),229,{165,173},{332,378},{568,337},{678,318},{766,263},{802,280});
-    ridge(RGB(40,30,49),375,{125,277},{348,306},{490,369},{608,420},{705,368},{802,334});
-    RestoreDC(dc,saved);
-}
-
 inline void drawMeter(const DRAWITEMSTRUCT& d,unsigned level,bool contrast) {
     auto dc=d.hDC;
     int saved=SaveDC(dc);

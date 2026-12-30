@@ -9,6 +9,19 @@ class App final : public Setup {
     start::Panel setup;
     bool testing{}, testedTray{}, testedKey{}, running{}, cancelled{};
     Time deadline{}, refreshAt{};
+    std::wstring stopHint;
+    unsigned lastSecond{};
+    static const wchar_t* recovery(Fault fault) {
+        switch (fault) {
+        case Fault::Permission: return L"Unlock Windows and check capture permissions.";
+        case Fault::DeviceLost: return L"Reconnect your devices and select your screen again.";
+        case Fault::DiskLow: return L"Free up space or choose another drive.";
+        case Fault::Overload: return L"Close busy apps or try recording without the camera.";
+        case Fault::Unsupported: return L"Choose a supported screen or device.";
+        case Fault::Busy: return L"Close other apps using the device.";
+        default: return L"Check the recording folder and available space.";
+        }
+    }
     live::Snapshot snapshot{};
     static bool submit(void* context,live::Request r) noexcept {
         auto& app=*static_cast<App*>(context);
@@ -37,17 +50,26 @@ class App final : public Setup {
             job->worker.join();
             strip.close();
             if (panel && IsWindow(panel)) {
+                std::wstring reason=cancelled ? L"Cancelled. Choose a screen to try again." :
+                    std::wstring(L"Could not start. ")+recovery(job->error);
                 job.reset();
                 testing=cancelled=running=false;
-                setup.update({1,3,start::Phase::idle,0,L"Start cancelled or device unavailable. Select sources again."});
+                setup.update({1,3,start::Phase::idle,0,reason});
                 ShowWindow(panel,SW_SHOW);
                 return;
             }
-            auto text=job->errorCode()?L"Recording stopped early. Verified seconds: ":L"Recording saved. Seconds: ";
-            auto message=text+std::to_wstring(job->saved/1000000)+L"\n"+job->in.folder.wstring();
-            if(job->errorCode()) message+=L"\nKeep the folder for recovery. Check devices and free space.";
-            MessageBoxW(nullptr,message.c_str(),L"Bloom",job->errorCode()?MB_ICONWARNING:MB_OK);
+            const bool early=job->errorCode();
+            std::wstring message;
+            if(early) {
+                message=recovery(job->error);
+                message+=L"\nKeep any project files for recovery.\n\n";
+            }
+            message+=early ? L"Verified duration  " : L"Duration  ";
+            message+=live::clockText(job->saved);
+            message+=L"\n\nProject folder\n"+job->in.folder.wstring();
             job.reset();
+            recorderDialog(nullptr,early ? L"Recording stopped early" : L"Recording saved",
+                           message,nullptr,early);
             return;
         }
         if (!job->worker.joinable()) {
@@ -55,10 +77,25 @@ class App final : public Setup {
                 job->session.apply(Cancel);
                 strip.close();
                 job.reset();
-                setup.update({1,3,start::Phase::idle,0,L"Cancelled. Confirm the display again."});
+                auto reason=cancelled ? L"Cancelled. Choose a screen to try again." :
+                    testing && now()>=deadline ? L"Stop test timed out. Choose a screen and try again." :
+                    L"Screen access changed. Choose a screen again.";
+                testing=cancelled=false;
+                setup.update({1,3,start::Phase::idle,0,reason});
                 return;
             }
-            if (testing) return;
+            if (testing) {
+                // The countdown takes ownership of the status once Stop is proven.
+                auto left=deadline-now();
+                if(left<=0) return;
+                auto seconds=unsigned((left+999999)/1000000);
+                if(seconds!=lastSecond) {
+                    lastSecond=seconds;
+                    auto prompt=stopHint+L"  "+std::to_wstring(seconds)+L"s left. Esc cancels.";
+                    SetDlgItemTextW(panel,STATUS_TEXT,prompt.c_str());
+                }
+                return;
+            }
             auto remaining=deadline-now();
             if (remaining>0) {
                 setup.update({1,2,start::Phase::arming,unsigned((remaining+999999)/1000000),{}});
@@ -103,13 +140,21 @@ public:
             destinationRoot/(std::wstring(L"Bloom-")+std::wstring(id+1,36)+L".bloom")};
         if (!strip.prepare(false)) return 0;
         auto routes=strip.availability();
-        if (!routes.ready(true,true)) { strip.close(); return 0; }
-        auto help=routes.help()+L"\n\nBloom records the entire screen and every source you enabled, even when hidden. "
-            L"Use the tray icon or keyboard shortcuts during recording.\n"
-            L"\nSelect OK, then test Stop within 30 seconds to start the countdown. "
-            L"Double-click the tray icon or press Ctrl+Alt+S if available. Escape cancels.";
-        if(MessageBoxW(panel,help.c_str(),L"Try the stop shortcut",MB_OKCANCEL)!=IDOK ||
+        const live::Snapshot initial{1,2,live::State::Recording,live::Scene(s.scene),
+            true,bool(s.camera),bool(s.mic),bool(s.mix),0,0};
+        bool key=routes.readyFor(initial,true,false);
+        bool tray=routes.readyFor(initial,false,true);
+        if(!key && !tray) { strip.close(); return 0; }
+        stopHint=key ? L"Press Ctrl+Alt+S." : L"Double-click the Bloom tray icon.";
+        std::wstring help=L"Select Start test. Within 30 seconds, try this control.\n";
+        help+=stopHint;
+        if(key && tray) help+=L" Or double-click the Bloom tray icon.";
+        help+=s.options.seconds ? L" The countdown will begin." : L" Recording will start immediately.";
+        help+=L"\n\nUse the same control to stop recording. Bloom records the entire screen "
+              L"and all enabled sources, even when hidden.\n\n"+routes.help();
+        if(!recorderDialog(panel,L"Check how to stop recording",help,L"Start test") ||
            !valid(s)) { strip.close(); return 0; }
+        lastSecond=0;
         job=std::make_unique<Job>(owner,std::move(in));
         testing=true; testedTray=testedKey=cancelled=false;
         deadline=now()+30000000;
@@ -148,7 +193,7 @@ public:
                         testedKey=key; testedTray=tray;
                         testing=false;
                         deadline=now()+s.options.seconds*1000000LL;
-                    } else SetDlgItemTextW(panel,STATUS_TEXT,L"Shortcut conflict. Test Stop with the tray icon.");
+                    } else if (strip.availability().tray) SetDlgItemTextW(panel,STATUS_TEXT,L"Double-click the Bloom tray icon to test Stop.");
                     continue;
                 }
             }

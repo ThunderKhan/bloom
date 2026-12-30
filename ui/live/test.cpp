@@ -20,7 +20,8 @@ struct Queue {
 struct TestTray {
     int selected = -1;
     int openings{};
-    bool enabled[7]{};
+    bool enabled[7]{}, checked[4]{};
+    Routes routes{};
     std::wstring pauseLabel;
     static BOOL notify(void*, DWORD, NOTIFYICONDATAW* data) {
         assert(data->uCallbackMessage == trayMessage && data->uID == 1);
@@ -37,8 +38,17 @@ struct TestTray {
             tray.enabled[i] = !(GetMenuState(menu,id,MF_BYCOMMAND) & (MF_DISABLED|MF_GRAYED));
             wchar_t label[32]{};
             assert(GetMenuStringW(menu,id,label,32,MF_BYCOMMAND));
-            if (i == 4) tray.pauseLabel = label;
-            if (i < 4) assert(std::wstring(label) == layouts[i]);
+            std::wstring text=label;
+            auto split=text.find(L'\t');
+            if (tray.routes.hot[i]) {
+                assert(split!=std::wstring::npos);
+                assert(text.substr(split)==std::wstring(L"\tCtrl+Alt+")+keys[i]);
+            } else assert(split==std::wstring::npos);
+            if (i == 4) tray.pauseLabel = text.substr(0,split);
+            if (i < 4) {
+                tray.checked[i]=(GetMenuState(menu,id,MF_BYCOMMAND)&MF_CHECKED)!=0;
+                assert(text.substr(0,split)==layouts[i]);
+            }
         }
         return tray.selected < 0 || !tray.enabled[tray.selected] ? 0 : first+tray.selected;
     }
@@ -59,6 +69,7 @@ int main() {
     Strip strip(Queue::send, &q, {&tray, TestTray::notify, TestTray::choose});
     assert(strip.prepare(false));
     auto routes = strip.availability();
+    tray.routes=routes;
     assert(!routes.hot[0] && !routes.hot[4] && routes.hot[6] && routes.tray);
     Snapshot s{42,3,State::Recording,Scene::Bubble,true,true,true,false,3000000,2000000};
     assert(!strip.begin(s,false,false));
@@ -79,6 +90,13 @@ int main() {
     assert(!IsWindowVisible(w) && !strip.previewHost());
     assert(read(14).find(L"Unavailable Ctrl+Alt: 1") != std::wstring::npos);
     assert(read(11) == L"00:00:03");
+    assert(read(first)==L"Screen" && read(first+4)==L"Pause");
+    assert(read(first+6).ends_with(L" S"));
+    for(int i=0;i<7;++i) {
+        RECT r{};
+        GetWindowRect(GetDlgItem(w,first+i),&r);
+        assert(r.bottom-r.top >= MulDiv(40,GetDpiForWindow(w),96));
+    }
     SendMessageW(w,WM_HOTKEY,first,0);
     SendMessageW(w,WM_HOTKEY,first+4,0);
     choose(-1);
@@ -86,6 +104,7 @@ int main() {
     assert(q.count == 0);
     for (int i = 0; i < 4; ++i) {
         choose(i);
+        for(int n=0;n<4;n++) assert(tray.checked[n]==(n==int(s.scene)));
         assert(q.last.command == Command::Scene && static_cast<int>(q.last.scene) == i);
         assert(q.last.id == 42 && q.last.generation == 3);
         auto stale = s;

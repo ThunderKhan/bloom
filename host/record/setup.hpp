@@ -6,6 +6,8 @@
 #include "../../windows/camera/camera.h"
 #include "../../windows/audio/audio.hpp"
 #include <shlobj.h>
+#include <commctrl.h>
+#pragma comment(lib, "comctl32.lib")
 #include <functiondiscoverykeys_devpkey.h>
 #include <filesystem>
 #include <fstream>
@@ -14,6 +16,33 @@
 #include "../../ui/start/start.hpp"
 
 namespace bloom::record {
+// Native dialogs inherit Windows focus, text scaling and high contrast.
+// A failed confirmation must never count as permission to start.
+inline bool recorderDialog(HWND owner, PCWSTR heading, const std::wstring& body,
+                           PCWSTR action = nullptr, bool warning = false) {
+    TASKDIALOGCONFIG config{};
+    config.cbSize = sizeof(config);
+    config.hwndParent = owner;
+    config.pszWindowTitle = L"Bloom";
+    config.pszMainInstruction = heading;
+    config.pszContent = body.c_str();
+    config.pszMainIcon = warning ? TD_WARNING_ICON : nullptr;
+    config.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION;
+    config.dwCommonButtons = action ? TDCBF_CANCEL_BUTTON : TDCBF_CLOSE_BUTTON;
+    constexpr int confirmId = 101;
+    TASKDIALOG_BUTTON confirm{confirmId, action};
+    if (action) {
+        config.pButtons = &confirm;
+        config.cButtons = 1;
+        config.nDefaultButton = confirmId;
+    }
+    int answer = IDCANCEL;
+    if (SUCCEEDED(TaskDialogIndirect(&config, &answer, nullptr, nullptr))) return action && answer == confirmId;
+    if (action) return false;
+    MessageBoxW(owner, body.c_str(), heading, warning ? MB_ICONWARNING : MB_OK);
+    return false;
+}
+
 inline std::vector<BYTE> copyCamera(camera::Mode mode, IMFSample* sample) {
     if (!sample || !mode.supported()) return {};
     winrt::com_ptr<IMFMediaBuffer> buffer;
@@ -166,7 +195,9 @@ class Setup : public start::Host {
         if (!menu) return {};
         for (size_t i = 0; i < list.size(); ++i) {
             auto title = std::to_wstring(i + 1) + L". " + list[i].name;
-            std::replace(title.begin(), title.end(), L'&', L' ');
+            // Escape menu accelerators without changing device names.
+            for (size_t at=0; (at=title.find(L'&',at))!=Text::npos; at+=2)
+                title.insert(at,1,L'&');
             AppendMenuW(menu, MF_STRING, i + 1, title.c_str());
         }
         RECT r{};
@@ -294,7 +325,8 @@ public:
                                                   IID_PPV_ARGS(dialog.put())));
             winrt::check_hresult(dialog->SetOptions(FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM |
                                                    FOS_PATHMUSTEXIST | FOS_DONTADDTORECENT));
-            dialog->SetTitle(L"Choose a local NTFS folder. Shared or synced folders can expose recordings.");
+            dialog->SetTitle(L"Choose a private folder on a local NTFS drive");
+            dialog->SetOkButtonLabel(L"Save recordings here");
             if (FAILED(dialog->Show(owner))) return {};
             winrt::com_ptr<IShellItem> item;
             winrt::check_hresult(dialog->GetResult(item.put()));
@@ -308,7 +340,9 @@ public:
         }
         auto free = available(root);
         if (!free) {
-            MessageBoxW(owner, L"Choose a local NTFS folder with free space.", L"Bloom", MB_ICONWARNING);
+            recorderDialog(owner, L"Bloom can\u2019t save to this folder",
+                L"Choose a folder on a local NTFS drive with free space. "
+                L"Shared or synced folders may expose your recording.", nullptr, true);
             return {};
         }
         destinationRoot = root;
@@ -386,8 +420,7 @@ public:
                ready(s.camera, video) && ready(s.mic, input) && ready(s.mix, output);
     }
     void openProject(HWND owner) override {
-        MessageBoxW(owner, L"Opening projects is unavailable in this recorder build.",
-                    L"Bloom", MB_ICONINFORMATION);
+        recorderDialog(owner, L"Project editing is unavailable", L"This build only records new projects.");
     }
 };
 }

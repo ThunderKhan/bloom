@@ -112,4 +112,60 @@ struct CheckRow {
         RestoreDC(dc,saved);
     }
 };
+
+// Keep the Windows popup, accessibility tree, selection and keyboard handling.
+// Only the closed face uses Bloom's palette.
+struct ChoiceFace {
+    Canvas* canvas{};
+    bool hot{};
+    static LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PTR ref) {
+        auto& self=*reinterpret_cast<ChoiceFace*>(ref);
+        if(msg==WM_NCDESTROY) RemoveWindowSubclass(w,proc,id);
+        if(msg==WM_MOUSEMOVE && !self.hot) {
+            TRACKMOUSEEVENT e{sizeof(e),TME_LEAVE,w,0};
+            if(TrackMouseEvent(&e)) { self.hot=true; InvalidateRect(w,nullptr,FALSE); }
+        }
+        if(msg==WM_MOUSELEAVE) { self.hot=false; InvalidateRect(w,nullptr,FALSE); }
+        if(msg==WM_PAINT || msg==WM_PRINTCLIENT) {
+            PAINTSTRUCT ps{};
+            HDC dc=msg==WM_PAINT?BeginPaint(w,&ps):reinterpret_cast<HDC>(wp);
+            if(dc) self.draw(w,dc);
+            if(msg==WM_PAINT) EndPaint(w,&ps);
+            return 0;
+        }
+        auto result=DefSubclassProc(w,msg,wp,lp);
+        if(msg==WM_SETFOCUS || msg==WM_KILLFOCUS || msg==CB_SETCURSEL || msg==WM_ENABLE ||
+           msg==CB_SHOWDROPDOWN || msg==WM_KEYUP || msg==WM_LBUTTONUP)
+            InvalidateRect(w,nullptr,FALSE);
+        return result;
+    }
+    void draw(HWND w,HDC dc) {
+        RECT r{}; GetClientRect(w,&r);
+        int saved=SaveDC(dc);
+        bool open=SendMessageW(w,CB_GETDROPPEDSTATE,0,0)!=0;
+        bool enabled=IsWindowEnabled(w), focused=GetFocus()==w || open;
+        auto stroke=focused?RGB(181,25,72):hot&&enabled?RGB(125,114,123):RGB(205,201,207);
+        auto text=enabled?RGB(36,31,47):RGB(102,97,108);
+        float u=GetDpiForWindow(w)/96.f;
+        if(!canvas->paint(dc,r,[&](Canvas& c){
+            c.rect(0,0,float(r.right),float(r.bottom),7*u,enabled?RGB(255,255,255):RGB(245,244,245),
+                   stroke,(focused?2.f:1.f)*u);
+            float x=r.right-16*u,y=r.bottom*.5f,dy=open?-2*u:2*u;
+            c.line(x-4*u,y-dy,x,y+dy,text,1.5f*u);
+            c.line(x,y+dy,x+4*u,y-dy,text,1.5f*u);
+        })) {
+            FillRect(dc,&r,GetSysColorBrush(COLOR_WINDOW));
+            DrawEdge(dc,&r,EDGE_SUNKEN,BF_RECT);
+            RECT arrow=r; arrow.left=arrow.right-20;
+            DrawFrameControl(dc,&arrow,DFC_SCROLL,DFCS_SCROLLDOWN);
+        }
+        wchar_t label[160]{};
+        GetWindowTextW(w,label,160);
+        SetTextColor(dc,text); SetBkMode(dc,TRANSPARENT);
+        SelectObject(dc,reinterpret_cast<HFONT>(SendMessageW(w,WM_GETFONT,0,0)));
+        r.left+=int(11*u); r.right-=int(29*u);
+        DrawTextW(dc,*label?label:L"Select screen",-1,&r,DT_SINGLELINE|DT_VCENTER|DT_END_ELLIPSIS|DT_NOPREFIX);
+        RestoreDC(dc,saved);
+    }
+};
 }

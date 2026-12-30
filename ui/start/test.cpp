@@ -144,6 +144,10 @@ int main() {
         assert(SendMessageW(control, CB_SETCURSEL, i, 0) == i);
         SendMessageW(owner, WM_COMMAND, MAKEWPARAM(id, CBN_SELCHANGE), LPARAM(control));
     };
+    for(int id:{DISPLAY,LAYOUT,DELAY}) {
+        HWND control=GetDlgItem(w,id);
+        assert((GetWindowLongW(control,GWL_STYLE)&3)==CBS_DROPDOWNLIST);
+    }
     assert(!recordable());
     assert(label(STATUS_TEXT).find(L"Choose") != wstring::npos);
     RECT bounds{}, actions{};
@@ -226,7 +230,7 @@ int main() {
         select(w,LAYOUT,scene);
         int before=host.frames;
         UpdateWindow(GetDlgItem(w,PREVIEW));
-        assert(host.frames>before && label(VIEW_LABEL)==L"Sample screen with your camera");
+        assert(host.frames>before && label(VIEW_LABEL)==L"Layout preview with your camera");
     }
     select(w, LAYOUT, 2);
     click(MOTION);
@@ -238,7 +242,7 @@ int main() {
     for (int id : {CAMERA, MIC, MIX, CLICKS, CONSENT})
         assert(IsDlgButtonChecked(w, id) && !IsWindowEnabled(GetDlgItem(w, id)));
     assert(s.scene == Scene::presenter && SendDlgItemMessageW(w, LAYOUT, CB_GETCURSEL, 0, 0) == 2);
-    assert(label(SUMMARY) == L"Display 2 (1920 x 1080) + camera + microphone + computer audio + clicks");
+    assert(label(SUMMARY) == L"Display 2  /  Camera  /  Microphone  /  Computer audio  /  Click positions");
     panel.update({2, 2, Phase::idle, 0, L"Permission denied"});
     assert(label(STATUS_TEXT) == L"Permission denied");
     assert(!IsWindowVisible(GetDlgItem(w,SUMMARY)) && IsWindowVisible(GetDlgItem(w,SCREEN_TITLE)));
