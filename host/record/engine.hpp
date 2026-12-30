@@ -91,17 +91,27 @@ struct Video {
     std::mutex guard;
     std::deque<std::pair<Time,Picture>> frames;
     Picture previous;
-    Time oldest=0, last=-1;
+    Time oldest=0, last=-1, start=0, offset=0;
+    void arm(Time origin,Time activeStart) {
+        std::lock_guard lock(guard);
+        frames.clear();
+        start=origin; offset=activeStart;
+        oldest=origin;
+    }
     int dropped=0;
     void push(Time time,Picture pic) {
         std::lock_guard lock(guard);
         need(time>last && pic,Fault::DeviceLost);
         last=time;
-        if (frames.size()==3) {
-            // A faster display may legitimately replace multiple samples in one tick.
-            if (time-frames.front().first>100000) ++dropped;
-            frames.pop_front();
+        if(time<start) return;
+        // Keep the newest eligible input per global 30 Hz output tick.
+        // A 144 Hz source must not evict pending output while audio catches up.
+        auto bucket=[&](Time t){return tick((t-start)+offset,30);};
+        if (!frames.empty() && bucket(frames.back().first)==bucket(time)) {
+            frames.back()={time,std::move(pic)};
+            return;
         }
+        if (frames.size()==3) { ++dropped; frames.pop_front(); }
         frames.emplace_back(time,std::move(pic));
     }
     Picture at(Time time,Time origin) {
@@ -210,4 +220,3 @@ public:
     }
 };
 }
-

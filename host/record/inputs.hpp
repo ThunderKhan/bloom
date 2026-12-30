@@ -86,6 +86,7 @@ struct Interval {
     }
     void armAudio() {
         origin=now()+500000;
+        for(auto& v:video) v.arm(origin,offset);
         auto r=audioInput.start(in.selection.mic?&in.mic:nullptr,
                                 in.selection.mix?&in.mix:nullptr,{origin,offset});
         need(r==audio::Status::ok,r==audio::Status::permission?Fault::Permission:Fault::DeviceLost);
@@ -111,10 +112,12 @@ struct Interval {
         return true;
     }
     void drain(Time wall,Time end) {
-        const auto deadline=GetTickCount64()+125;
-        while(!covered(end) && GetTickCount64()<deadline) { poll(); Sleep(2); }
-        if (covered(end)) audioInput.close();
-        else poll(wall);
+        // Allow one endpoint period plus scheduling slack. Pass the cutoff
+        // to the resampler before it consumes the straddling packet.
+        if (!covered(end)) {
+            Sleep(40);
+            poll(wall);
+        } else audioInput.close();
         need(covered(end),Fault::DeviceLost);
     }
     void close() {

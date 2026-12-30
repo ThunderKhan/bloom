@@ -31,6 +31,22 @@ void sessionGuards() {
     assert(!pcm.add(1,sample,2));
     for(int i=0;i<12000;++i) assert(pcm.add(i,sample,2));
     assert(!pcm.add(12000,sample,2));
+    for (int hz:{90,120,144}) {
+        Video fast;
+        fast.arm(1000000,0);
+        int i=0;
+        for(int frame=0;frame<64;++frame) {
+            auto deadline=pts(frame+1)+20000;
+            while(i*1000000LL/hz<=deadline) {
+                fast.push(1000000+i*1000000LL/hz,std::make_shared<Bytes>(1,BYTE(i)));
+                ++i;
+            }
+            auto result=fast.at(1000000+pts(frame),1000000);
+            int expected=int(((pts(frame)+1)*hz-1)/1000000);
+            assert(result && result->front()==BYTE(expected));
+        }
+        assert(!fast.dropped);
+    }
     Video v;
     auto pic=std::make_shared<Bytes>(8);
     for(int i=0;i<16;++i) v.push(1+i*41000,pic);
