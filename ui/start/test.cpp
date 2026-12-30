@@ -48,6 +48,36 @@ struct Fake : Host {
     }
 };
 
+// Render real checkbox paths into a memory DC. Binary edges have no
+// intermediate coverage between the solid accent and white background.
+void checkEdges(HWND owner) {
+    Canvas canvas;
+    CheckRow row;
+    row.canvas=&canvas;
+    row.mark.value=100;
+    HWND box=GetDlgItem(owner,CONSENT);
+    HDC screen=GetDC(owner), dc=CreateCompatibleDC(screen);
+    for (int dpi : {96,120,144,192}) {
+        int h=MulDiv(40,dpi,96), glyph=MulDiv(18,dpi,96), start=(h-glyph)/2;
+        HBITMAP image=CreateCompatibleBitmap(screen,h,h);
+        auto old=SelectObject(dc,image);
+        for(int state : {BST_UNCHECKED,BST_CHECKED}) {
+            CheckDlgButton(owner,CONSENT,state);
+            row.draw(box,dc,{0,0,h,h},dpi);
+            int partial=0;
+            for(int y=start;y<start+glyph;++y) for(int x=start;x<start+glyph;++x) {
+                auto pixel=GetPixel(dc,x,y);
+                int green=GetGValue(pixel);
+                if(green>155 && green<250) ++partial;
+            }
+            assert(partial>=glyph/2);
+        }
+        SelectObject(dc,old); DeleteObject(image);
+    }
+    CheckDlgButton(owner,CONSENT,BST_UNCHECKED);
+    DeleteDC(dc); ReleaseDC(owner,screen);
+}
+
 int main() {
     Transition fade;
     fade.advance(100,10,false);
@@ -64,6 +94,7 @@ int main() {
     Panel panel(host, "", false);
     HWND w = panel.create();
     assert(w);
+    checkEdges(w);
     for(int id : {CAMERA,MIC,MIX,CLICKS,MOTION,CONSENT})
         assert((GetWindowLongW(GetDlgItem(w,id),GWL_STYLE)&BS_TYPEMASK)==BS_AUTOCHECKBOX);
     ShowWindow(w, SW_SHOW);
@@ -149,6 +180,7 @@ int main() {
     space(CAMERA);
     UpdateWindow(GetDlgItem(w, PREVIEW));
     assert(host.frames && host.previews == 1);
+    assert(label(VIEW_LABEL).find(L"separately")!=wstring::npos);
     host.deny = true;
     click(MIC);
     click(CONSENT);

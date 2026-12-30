@@ -96,6 +96,7 @@ class Panel {
     unsigned levels[2]{};
     UINT_PTR animationTimer{};
     Transition heat[6]{};
+    Canvas canvas;
     CheckRow rows[6]{};
     static constexpr int checks[]{CAMERA,MIC,MIX,CLICKS,MOTION,CONSENT};
     static constexpr int actions[]{PICK, CONFIRM, FOLDER, OPEN_PROJECT, RECORD_TAKE, IDCANCEL};
@@ -166,11 +167,11 @@ class Panel {
         if (denied(CAMERA) || denied(MIC) || denied(MIX))
             status(L"Uncheck unavailable sources or allow access in Windows and try again.");
         else if (!take.display)
-            status(choices.empty() ? L"Choose the screen you want to record." :
+            status(choices.empty() ? L"Choose a screen to begin." :
                 index(DISPLAY)<0 ? L"Select the matching display number." : L"Confirm the display number to continue.");
         else if (!enough()) status(L"Change folder to save on another drive.");
         else if (!checked(CONSENT)) status(L"Review your choices, then confirm them above.");
-        else status(L"Ready. Test the stop shortcut next.");
+        else status(L"Select Record to test the stop shortcut.");
     }
     void meters() {
         if (take.camera && !session) InvalidateRect(item(PREVIEW), nullptr, FALSE);
@@ -199,7 +200,7 @@ class Panel {
             else {
                 SetTextColor(d.hDC,GetSysColor(COLOR_WINDOWTEXT));
                 SetBkMode(d.hDC,TRANSPARENT);
-                DrawTextW(d.hDC,L"Camera off",-1,&box,DT_SINGLELINE|DT_CENTER|DT_VCENTER);
+                DrawTextW(d.hDC,session ? L"Preview paused" : denied(CAMERA) ? L"Camera unavailable" : L"Camera off",-1,&box,DT_SINGLELINE|DT_CENTER|DT_VCENTER);
             }
             return;
         }
@@ -208,7 +209,8 @@ class Panel {
         if (!dc || !bitmap) { if(dc) DeleteDC(dc); if(bitmap) DeleteObject(bitmap); return; }
         auto old=SelectObject(dc,bitmap);
         FillRect(dc,&box,reinterpret_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)));
-        auto corners=CreateRoundRectRgn(0,0,width+1,height+1,20,20);
+        int corner=MulDiv(20,GetDpiForWindow(window),96);
+        auto corners=CreateRoundRectRgn(0,0,width+1,height+1,corner,corner);
         SelectClipRgn(dc,corners);
         DeleteObject(corners);
         auto dark=[&](RECT r){
@@ -223,9 +225,20 @@ class Panel {
             auto title=cancelling ? wstring(L"Cancelling...") :
                 *countdown ? L"Starting in " + to_wstring(*countdown) : wstring(L"Starting...");
             DrawTextW(dc,title.c_str(),-1,&box,DT_SINGLELINE|DT_CENTER|DT_VCENTER);
-        } else if (!live) landscape(dc,box);
-        else if (take.scene==Scene::bubble) {
-            landscape(dc,box);
+        } else if (!live) landscape(canvas,dc,box);
+        else if (take.scene==Scene::screen) {
+            int split=height*7/10;
+            landscape(canvas,dc,{0,0,width,split});
+            dark({0,split,width,height});
+            int thumb=(height-split)*16/9;
+            host.draw(take.camera,dc,{0,split,thumb,height});
+            RECT label{thumb+8,split,width-4,height};
+            SelectObject(dc,reinterpret_cast<HFONT>(SendMessageW(window,WM_GETFONT,0,0)));
+            SetTextColor(dc,RGB(255,255,255));
+            SetBkMode(dc,TRANSPARENT);
+            DrawTextW(dc,L"Camera check",-1,&label,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+        } else if (take.scene==Scene::bubble) {
+            landscape(canvas,dc,box);
             int size=height*2/5,x=width-size-12,y=height-size-12;
             SelectObject(dc,GetStockObject(NULL_PEN));
             SelectObject(dc,GetStockObject(WHITE_BRUSH));
@@ -237,7 +250,7 @@ class Panel {
             host.draw(take.camera,dc,{x-extra,y,x+size+extra,y+size});
         } else if(take.scene==Scene::split) {
             dark(box);
-            landscape(dc,{0,0,width/2,height});
+            landscape(canvas,dc,{0,0,width/2,height});
             host.draw(take.camera,dc,{width/2,0,width,height});
         } else {
             dark(box);
@@ -265,7 +278,7 @@ class Panel {
         SetDlgItemTextW(window,VIEW_LABEL,session ? L"Preview paused during setup" :
             denied(CAMERA) ? L"Camera unavailable" :
             !take.camera ? L"Sample layout with camera off" :
-            take.scene==Scene::screen ? L"Camera preview. Hidden in the video." :
+            take.scene==Scene::screen ? L"Screen layout. Camera records separately." :
             take.scene==Scene::presenter ? L"Camera preview for presenter mode" :
             L"Sample screen with your camera");
         InvalidateRect(item(PREVIEW),nullptr,FALSE);
@@ -481,8 +494,10 @@ class Panel {
         for(int i=1;i<=2;++i)
             SetWindowPos(item(checks[i]),nullptr,anchor.left,anchor.top+i*rowHeight,0,0,
                          SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);
-        if (!contrast) for(int i=0;i<6;++i)
+        if (!contrast) for(int i=0;i<6;++i) {
+            rows[i].canvas=&canvas;
             SetWindowSubclass(item(checks[i]),CheckRow::proc,1,reinterpret_cast<DWORD_PTR>(&rows[i]));
+        }
         folder = host.destination(window, false);
         for (auto label : {L"Off", L"3 seconds", L"5 seconds"}) add(DELAY, label);
         select(DELAY, take.options.seconds == 5 ? 2 : take.options.seconds == 0 ? 0 : 1);
@@ -544,14 +559,14 @@ class Panel {
         }
         case WM_DRAWITEM: {
             auto& data = *reinterpret_cast<DRAWITEMSTRUCT*>(lp);
-            if (wp==BRAND_MARK) { paintBrand(data); return TRUE; }
+            if (wp==BRAND_MARK) { paintBrand(self->canvas,data); return TRUE; }
             if (wp==MIC_BAR || wp==MIX_BAR) {
                 drawMeter(data,self->levels[wp==MIX_BAR],self->contrast);
                 return TRUE;
             }
             if (data.CtlType==ODT_BUTTON) {
                 for(int i=0;i<6;++i) if (wp==WPARAM(actions[i])) {
-                    paintAction(data, wp==RECORD_TAKE,self->heat[i].value); return TRUE;
+                    paintAction(self->canvas,data, wp==RECORD_TAKE,self->heat[i].value); return TRUE;
                 }
                 return FALSE;
             }
