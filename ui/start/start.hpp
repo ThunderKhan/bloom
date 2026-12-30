@@ -97,6 +97,7 @@ class Panel {
     UINT_PTR animationTimer{};
     Transition heat[6]{};
     Canvas canvas;
+    ChoiceFace faces[3]{};
     CheckRow rows[6]{};
     static constexpr int checks[]{CAMERA,MIC,MIX,CLICKS,MOTION,CONSENT};
     static constexpr int actions[]{PICK, CONFIRM, FOLDER, OPEN_PROJECT, RECORD_TAKE, IDCANCEL};
@@ -170,8 +171,8 @@ class Panel {
             status(choices.empty() ? L"Choose a screen to begin." :
                 index(DISPLAY)<0 ? L"Select the matching display number." : L"Confirm the display number to continue.");
         else if (!enough()) status(L"Change folder to save on another drive.");
-        else if (!checked(CONSENT)) status(L"Review your choices, then confirm them above.");
-        else status(L"Select Record to test the stop shortcut.");
+        else if (!checked(CONSENT)) status(L"Check the box above to confirm your choices.");
+        else status(L"Ready to check the stop shortcut.");
     }
     void meters() {
         if (take.camera && !session) InvalidateRect(item(PREVIEW), nullptr, FALSE);
@@ -189,6 +190,49 @@ class Panel {
         };
         meter(MIC_LEVEL, take.mic);
         meter(MIX_LEVEL, take.mix);
+    }
+    void frame(HDC dc, RECT area) {
+        const Display* selected=nullptr;
+        for(auto& d:choices) if(take.display && take.display==d.id) selected=&d;
+        float w=float(area.right-area.left),h=float(area.bottom-area.top);
+        float ratio=selected && selected->height ? float(selected->width)/selected->height : 16.f/9;
+        float u=GetDpiForWindow(window)/96.f;
+        float fw=(std::min)(w-32*u,(h-32*u)*ratio),fh=fw/ratio;
+        float x=(w-fw)/2,y=(h-fh)/2;
+        bool compact=fw<146*u || fh<94*u;
+        if(!canvas.paint(dc,area,[&](Canvas& c){
+            c.rect(0,0,w,h,0,RGB(32,29,35),0,0);
+            c.rect(x,y,fw,fh,4*u,RGB(48,42,51),RGB(93,82,94),u);
+            float guide=(std::min)({16*u,fw*.22f,fh*.22f});
+            auto ink=selected?RGB(255,147,169):RGB(175,166,178);
+            for(float dx:{-1.f,1.f}) for(float dy:{-1.f,1.f}) {
+                float a=w/2+dx*fw/2,b=h/2+dy*fh/2;
+                c.line(a,b,a-dx*guide,b,ink,2*u);
+                c.line(a,b,a,b-dy*guide,ink,2*u);
+            }
+            if(!compact) {
+                float cx=w/2,cy=h/2-23*u;
+                c.rect(cx-15*u,cy-10*u,30*u,20*u,3*u,RGB(48,42,51),ink,2*u);
+                c.line(cx,cy+10*u,cx,cy+15*u,ink,2*u);
+                c.line(cx-6*u,cy+15*u,cx+6*u,cy+15*u,ink,2*u);
+            }
+        })) FillRect(dc,&area,reinterpret_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+        int save=SaveDC(dc);
+        SetBkMode(dc,TRANSPARENT);
+        SetTextColor(dc,RGB(255,251,252));
+        SelectObject(dc,section);
+        auto title=selected ? L"Display "+to_wstring(selected->number) : wstring(L"No screen selected");
+        RECT label=area;
+        OffsetRect(&label,0,compact?0:int(10*u));
+        DrawTextW(dc,title.c_str(),-1,&label,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
+        if(!compact && selected) {
+            OffsetRect(&label,0,int(21*u));
+            SelectObject(dc,reinterpret_cast<HFONT>(SendMessageW(window,WM_GETFONT,0,0)));
+            SetTextColor(dc,RGB(219,211,221));
+            auto resolution=to_wstring(selected->width)+L" \u00d7 "+to_wstring(selected->height);
+            DrawTextW(dc,resolution.c_str(),-1,&label,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+        }
+        RestoreDC(dc,save);
     }
     void viewfinder(const DRAWITEMSTRUCT& d) {
         RECT box=d.rcItem;
@@ -231,7 +275,7 @@ class Panel {
             auto title=cancelling ? wstring(L"Cancelling...") :
                 *countdown ? L"Starting in " + to_wstring(*countdown) : wstring(L"Starting...");
             DrawTextW(dc,title.c_str(),-1,&box,DT_SINGLELINE|DT_CENTER|DT_VCENTER);
-        } else if (!live) landscape(canvas,dc,box);
+        } else if (!live) frame(dc,box);
         else if (take.scene==Scene::screen) {
             int split=height*7/10;
             if(contrast) {
@@ -240,7 +284,7 @@ class Panel {
                 SetTextColor(dc,GetSysColor(COLOR_WINDOWTEXT));
                 SetBkMode(dc,TRANSPARENT);
                 DrawTextW(dc,L"Screen",-1,&top,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
-            } else landscape(canvas,dc,{0,0,width,split});
+            } else frame(dc,{0,0,width,split});
             dark({0,split,width,height});
             int thumb=(height-split)*16/9;
             host.draw(take.camera,dc,{0,split,thumb,height});
@@ -250,7 +294,7 @@ class Panel {
             SetBkMode(dc,TRANSPARENT);
             DrawTextW(dc,L"Camera check",-1,&label,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
         } else if (bubble) {
-            landscape(canvas,dc,box);
+            frame(dc,box);
             auto circle=CreateEllipticRgn(x,y,x+size,y+size);
             SelectClipRgn(dc,circle); DeleteObject(circle);
             dark(box);
@@ -258,7 +302,7 @@ class Panel {
             host.draw(take.camera,dc,{x-extra,y,x+size+extra,y+size});
         } else if(take.scene==Scene::split) {
             dark(box);
-            landscape(canvas,dc,{0,0,width/2,height});
+            frame(dc,{0,0,width/2,height});
             host.draw(take.camera,dc,{width/2,0,width,height});
         } else {
             dark(box);
@@ -289,12 +333,12 @@ class Panel {
         ShowWindow(item(SUMMARY),take.display?SW_SHOWNA:SW_HIDE);
         SetDlgItemTextW(window,PICK,take.display?L"Change screen":L"Choose screen");
         SetDlgItemTextW(window,CONFIRM,L"Confirm screen");
-        SetDlgItemTextW(window,VIEW_LABEL,session ? L"Preview paused during setup" :
+        SetDlgItemTextW(window,VIEW_LABEL,session ? L"Preview paused while you test Stop" :
             denied(CAMERA) ? L"Camera unavailable" :
-            !take.camera ? L"Sample layout with camera off" :
+            !take.camera ? take.display ? L"Layout preview. Your desktop stays hidden here." : L"Choose a screen to preview its layout." :
             take.scene==Scene::screen ? L"Screen layout. Camera records separately." :
             take.scene==Scene::presenter ? L"Camera preview for presenter mode" :
-            L"Sample screen with your camera");
+            L"Layout preview with your camera");
         InvalidateRect(item(PREVIEW),nullptr,FALSE);
         // A denied checkbox stays checked until explicitly disabled. Keep
         // the reason visible even when other controls change the status.
@@ -317,7 +361,7 @@ class Panel {
               to_wstring((reserve + take.groupBudget() - folder.freeBytes + 1048575) >> 20) + L" MB." :
             ((folder.freeBytes-reserve)/take.groupBudget()<12 ? wstring(L"Under 1 min") :
              L"About "+to_wstring((folder.freeBytes-reserve)/take.groupBudget()/12)+L" min") +
-            L" left. Anyone with folder access can see your recording.";
+            L" available. Shared folders may expose recordings.";
         SetDlgItemTextW(window, SPACE_LEFT, capacity.c_str());
         wstring summary = choices.empty() ? L"No display selected" : L"Display confirmation pending";
         for (auto& d : choices) if (take.display && d.id == take.display) summary = d.label();
@@ -494,7 +538,7 @@ class Panel {
                    (hc.dwFlags & HCF_HIGHCONTRASTON);
         section = CreateFontW(-MulDiv(14, GetDpiForWindow(window), 96), 0, 0, 0, FW_SEMIBOLD,
             FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-        for (int id : {SCREEN_TITLE, INPUT_TITLE, RECORD_TAKE, DESTINATION})
+        for (int id : {SCREEN_TITLE, INPUT_TITLE, RECORD_TAKE, DESTINATION, SUMMARY})
             SendMessageW(item(id), WM_SETFONT, WPARAM(section), TRUE);
         if (contrast) ShowWindow(item(BRAND_MARK), SW_HIDE);
         else for (int id : {PICK, CONFIRM, FOLDER, OPEN_PROJECT, RECORD_TAKE, IDCANCEL})
@@ -512,11 +556,20 @@ class Panel {
             rows[i].canvas=&canvas;
             SetWindowSubclass(item(checks[i]),CheckRow::proc,1,reinterpret_cast<DWORD_PTR>(&rows[i]));
         }
+        if(!contrast) {
+            int i=0;
+            for(int id:{DISPLAY,LAYOUT,DELAY}) {
+                auto& face=faces[i++];
+                face.canvas=&canvas;
+                SetWindowSubclass(item(id),ChoiceFace::proc,2,reinterpret_cast<DWORD_PTR>(&face));
+                SendMessageW(item(id),CB_SETITEMHEIGHT,WPARAM(-1),MulDiv(30,GetDpiForWindow(window),96));
+            }
+        }
         folder = host.destination(window, false);
         for (auto label : {L"Off", L"3 seconds", L"5 seconds"}) add(DELAY, label);
         select(DELAY, take.options.seconds == 5 ? 2 : take.options.seconds == 0 ? 0 : 1);
         check(MOTION, take.options.reduced);
-        reset(L"Choose a screen to get started.");
+        reset(L"Choose a screen before recording.");
         SetTimer(window, 1, 100, nullptr);
     }
     static INT_PTR CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
@@ -566,7 +619,7 @@ class Panel {
             int id = GetDlgCtrlID(control);
             bool warning = (id==SPACE_LEFT && !self->enough()) ||
                 ((id==MIC || id==CAMERA || id==MIX) && self->denied(id));
-            bool hint = id==AUDIO_HINT || id==SCREEN_HINT || id==LOCAL_HINT || id==SPACE_LEFT;
+            bool hint = id==VIEW_LABEL || id==AUDIO_HINT || id==SCREEN_HINT || id==LOCAL_HINT || id==SPACE_LEFT;
             SetTextColor(dc, warning ? RGB(170,30,56) : hint ? RGB(91,86,104) : RGB(36,31,47));
             SetBkColor(dc, RGB(255,255,255));
             return INT_PTR(GetStockObject(WHITE_BRUSH));

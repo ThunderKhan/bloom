@@ -186,7 +186,7 @@ int main() {
         select(w,LAYOUT,scene);
         int before=host.frames;
         UpdateWindow(GetDlgItem(w,PREVIEW));
-        assert(host.frames>before && label(VIEW_LABEL)==L"Sample screen with your camera");
+        assert(host.frames>before && label(VIEW_LABEL)==L"Layout preview with your camera");
     }
     select(w, LAYOUT, 2);
     click(MOTION);

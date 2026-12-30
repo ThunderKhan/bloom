@@ -1,47 +1,43 @@
 #include <windows.h>
 #include "ids.h"
-
-START_PANEL DIALOGEX 0, 0, 460, 306
+START_PANEL DIALOGEX 0, 0, 468, 304
 STYLE DS_SETFONT | WS_CAPTION | WS_SYSMENU | WS_VSCROLL | WS_HSCROLL | WS_MINIMIZEBOX
-CAPTION "Bloom  -  New recording"
+CAPTION "Bloom"
 FONT 10, "Segoe UI"
 BEGIN
-    CONTROL "", BRAND_MARK, "Static", SS_OWNERDRAW, 14, 10, 22, 18
-    LTEXT "Bloom", HEADING, 40, 10, 96, 18
-    RTEXT "New recording", LOCAL_HINT, 298, 14, 144, 12
-
-    PUSHBUTTON "Choose screen", PICK, 18, 38, 96, 22
-    LTEXT "Screen number", DISPLAY_LABEL, 124, 43, 72, 13
-    COMBOBOX DISPLAY, 198, 41, 146, 108, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    PUSHBUTTON "Confirm screen", CONFIRM, 352, 38, 90, 22
-    LTEXT "Record your entire screen", SCREEN_TITLE, 126, 37, 316, 12
-    LTEXT "Your whole screen will be recorded, including notifications.", SCREEN_HINT, 126, 50, 316, 13
-    LTEXT "", SUMMARY, 126, 37, 316, 12, SS_ENDELLIPSIS
-
-    CONTROL "Layout example", PREVIEW, "Static", SS_OWNERDRAW, 18, 74, 216, 110
-    LTEXT "Layout example", VIEW_LABEL, 18, 188, 216, 14
-    LTEXT "What to capture", INPUT_TITLE, 252, 73, 190, 13
-    AUTOCHECKBOX "Camera", CAMERA, 246, 88, 196, 20
-    AUTOCHECKBOX "Microphone", MIC, 246, 108, 110, 20
-    CONTROL "", MIC_BAR, "Static", SS_OWNERDRAW, 356, 115, 52, 8
-    RTEXT "Off", MIC_LEVEL, 410, 113, 32, 12
-    AUTOCHECKBOX "Computer audio", MIX, 246, 128, 110, 20
-    CONTROL "", MIX_BAR, "Static", SS_OWNERDRAW, 356, 135, 52, 8
-    RTEXT "Off", MIX_LEVEL, 410, 133, 32, 12
-    LTEXT "Apps playing on this output.", AUDIO_HINT, 268, 148, 174, 12
-    AUTOCHECKBOX "Save click positions for zoom effects", CLICKS, 246, 162, 196, 20
-    LTEXT "Layout", OPTIONS_TITLE, 18, 210, 42, 14
-    COMBOBOX LAYOUT, 64, 207, 80, 94, CBS_DROPDOWNLIST | WS_TABSTOP
-    LTEXT "Countdown", -1, 158, 210, 60, 14
-    COMBOBOX DELAY, 220, 207, 76, 86, CBS_DROPDOWNLIST | WS_TABSTOP
-    AUTOCHECKBOX "Reduce motion", MOTION, 308, 204, 134, 20
-
-    PUSHBUTTON "Change folder", FOLDER, 18, 230, 96, 22
-    LTEXT "", DESTINATION, 126, 229, 316, 12, SS_PATHELLIPSIS | SS_NOPREFIX
-    LTEXT "", SPACE_LEFT, 126, 242, 316, 13
-    AUTOCHECKBOX "I confirm these sources and folder. Hidden sources still record.", CONSENT, 12, 256, 430, 20
-    LTEXT "", STATUS_TEXT, 18, 281, 230, 24
-    PUSHBUTTON "Open project...", OPEN_PROJECT, 252, 184, 90, 18
-    DEFPUSHBUTTON "Record", RECORD_TAKE, 330, 278, 112, 22
-    PUSHBUTTON "Cancel", IDCANCEL, 252, 278, 70, 22
+    CONTROL "", BRAND_MARK, "Static", SS_OWNERDRAW, 16, 10, 20, 18
+    LTEXT "Bloom", HEADING, 40, 10, 100, 18
+    RTEXT "New recording", LOCAL_HINT, 270, 13, 180, 13
+    PUSHBUTTON "Choose screen", PICK, 350, 38, 100, 21
+    LTEXT "Screen number", DISPLAY_LABEL, 18, 43, 66, 13
+    COMBOBOX DISPLAY, 88, 39, 152, 120, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON "Confirm screen", CONFIRM, 248, 38, 94, 21
+    LTEXT "Which screen do you want to record?", SCREEN_TITLE, 18, 36, 322, 13
+    LTEXT "Everything on the screen is visible, including notifications.", SCREEN_HINT, 18, 49, 322, 13
+    LTEXT "", SUMMARY, 18, 36, 322, 13, SS_ENDELLIPSIS
+    CONTROL "Layout preview", PREVIEW, "Static", SS_OWNERDRAW, 18, 70, 224, 112
+    LTEXT "Layout preview", VIEW_LABEL, 18, 185, 224, 13
+    LTEXT "Video and audio", INPUT_TITLE, 260, 69, 190, 13
+    AUTOCHECKBOX "Camera", CAMERA, 254, 84, 196, 20
+    AUTOCHECKBOX "Microphone", MIC, 254, 104, 110, 20
+    CONTROL "", MIC_BAR, "Static", SS_OWNERDRAW, 364, 110, 52, 8
+    RTEXT "Off", MIC_LEVEL, 418, 108, 32, 12
+    AUTOCHECKBOX "Computer audio", MIX, 254, 124, 110, 20
+    CONTROL "", MIX_BAR, "Static", SS_OWNERDRAW, 364, 130, 52, 8
+    RTEXT "Off", MIX_LEVEL, 418, 128, 32, 12
+    LTEXT "Sound from apps on this output", AUDIO_HINT, 276, 144, 174, 12
+    AUTOCHECKBOX "Save click positions for zoom effects", CLICKS, 254, 161, 196, 20
+    LTEXT "Layout", OPTIONS_TITLE, 18, 205, 36, 12
+    COMBOBOX LAYOUT, 56, 201, 102, 108, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT "Countdown", -1, 176, 205, 55, 13
+    COMBOBOX DELAY, 234, 201, 81, 86, CBS_DROPDOWNLIST | WS_TABSTOP
+    AUTOCHECKBOX "Reduce motion", MOTION, 340, 200, 110, 20
+    PUSHBUTTON "Change folder", FOLDER, 350, 229, 100, 21
+    LTEXT "", DESTINATION, 18, 228, 322, 12, SS_PATHELLIPSIS | SS_NOPREFIX
+    LTEXT "", SPACE_LEFT, 18, 241, 322, 12
+    AUTOCHECKBOX "I confirm these sources and folder. Hidden sources still record.", CONSENT, 12, 254, 438, 20
+    LTEXT "", STATUS_TEXT, 18, 279, 226, 23
+    PUSHBUTTON "Open project...", OPEN_PROJECT, 260, 182, 90, 17
+    DEFPUSHBUTTON "Record", RECORD_TAKE, 340, 276, 110, 22
+    PUSHBUTTON "Cancel", IDCANCEL, 254, 276, 76, 22
 END
