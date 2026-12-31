@@ -14,6 +14,19 @@ def require(ok: bool, message: str) -> None:
         raise ValueError(message)
 
 
+def record(data: bytes) -> dict:
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            require(key not in result, f"Duplicate field {key}")
+            result[key] = value
+        return result
+
+    value = json.loads(data, object_pairs_hook=unique)
+    require(isinstance(value, dict), "Expected a JSON object")
+    return value
+
+
 def check_audio(path: Path, start_us: int, end_us: int) -> None:
     first = start_us * RATE // 1_000_000
     count = (end_us - start_us) * RATE // 1_000_000
@@ -34,14 +47,17 @@ def check_audio(path: Path, start_us: int, end_us: int) -> None:
 
 
 def verify(root: Path) -> None:
-    complete = json.loads((root / "complete.json").read_bytes())
-    require(complete == dict(seq=1, durationUs=6000000), "Incorrect completion marker")
+    complete = record((root / "complete.json").read_bytes())
+    require(all(type(n) is int for n in complete.values())
+            and complete == dict(seq=1, durationUs=6000000), "Incorrect completion marker")
     journal = (root / "commits.jsonl").read_bytes().splitlines()
     require(len(journal) == 2, "Expected two committed groups")
     events = []
     for seq, (start, end) in enumerate(((0, 2000000), (2000000, 6000000))):
         group = root / "groups" / str(seq)
-        row = json.loads(journal[seq])
+        row = record(journal[seq])
+        require(all(type(row.get(k)) is int for k in ("seq", "startUs", "endUs")),
+                f"Group {seq}: expected integer sequence and times")
         require((row["seq"], row["startUs"], row["endUs"]) == (seq, start, end),
                 f"Group {seq}: incorrect sequence or time range")
         files = []
@@ -49,10 +65,19 @@ def verify(root: Path) -> None:
             size = (group / name).stat().st_size
             require(size > 0, f"Group {seq}: empty {name}")
             files.append(dict(trackId=track, bytes=size))
-        require(row["files"] == files, f"Group {seq}: track inventory mismatch")
-        for line in (group / "events.jsonl").read_bytes().splitlines():
-            event = json.loads(line)
-            require(start <= event["tUs"] < end, f"Group {seq}: misplaced event")
+        require(row["files"] == files and all(type(n) is int for entry in row["files"]
+                                              for n in entry.values()),
+                f"Group {seq}: track inventory mismatch")
+        log = (group / "events.jsonl").read_bytes()
+        require(type(row.get("eventBytes")) is int and row["eventBytes"] == len(log),
+                f"Group {seq}: event byte count mismatch")
+        # F1 has one interval per group. Only a new interval restarts order.
+        for order, line in enumerate(log.splitlines()):
+            event = record(line)
+            require(type(event.get("order")) is int and event["order"] == order,
+                    f"Group {seq}: unexpected event order at {order}")
+            require(type(event.get("tUs")) is int and start <= event["tUs"] < end,
+                    f"Group {seq}: misplaced event")
             events.append((event["tUs"], event["kind"], event["payload"]))
         for name in ("mic.wav", "mix.wav"):
             check_audio(group / name, start, end)

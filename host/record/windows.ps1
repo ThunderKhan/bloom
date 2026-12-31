@@ -53,6 +53,7 @@ try {
     $env:PATH = "$(Split-Path -Parent $compiler);$env:PATH"
     if ($env:WindowsSDKVersion.TrimEnd('\') -ne $sdk) { throw 'SDK mismatch' }
     Write-Host "SDK $sdk, $($clang[0]), OS $([Environment]::OSVersion.Version)"
+    & $python -B -O test_check.py -v
     $zip = "$dir\blood.zip"
     Invoke-WebRequest 'https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-windows-x86_64.zip' -OutFile $zip
     if ((Get-FileHash $zip).Hash -ne '99ce754484151e748bb0a02d67c5e2889c25ba56f1b1a805a28bc4d96d3f3cbb') {
