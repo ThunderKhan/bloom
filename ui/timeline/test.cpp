@@ -90,13 +90,14 @@ int main() {
         SendMessageW(control(id), CB_SETCURSEL, index, 0);
         SendMessageW(win, WM_COMMAND, MAKEWPARAM(id,CBN_SELCHANGE), LPARAM(control(id)));
     };
-    shot(win); return 0;
+    
     auto key = [&](int id,int k,bool ctrl=true) {
         MSG msg{control(id),WM_KEYDOWN,WPARAM(k)};
         return p.key(msg,ctrl);
     };
     auto set = [&](int id,const wchar_t* value){ SetWindowTextW(control(id), value); };
     auto get = [&](int id){ wchar_t text[256]; GetWindowTextW(control(id),text,256); return wstring(text); };
+    set(T_GAIN,L"nan"); click(T_APPLY); shot(win); return 0;
     assert(name(control(T_SAVE)) == L"Save");
     assert(name(control(T_X)).find(L"Center X") != wstring::npos);
     assert(get(T_MARK) == L"Camera bubble   0 to 2 s");

@@ -82,44 +82,13 @@ void checkEdges(HWND owner) {
 static void shot(HWND w,const char* path="panel.bmp"){ RECT bounds{}; GetClientRect(w,&bounds);
     RedrawWindow(w,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN|RDW_UPDATENOW);
     HDC dc=GetDC(w), mem=CreateCompatibleDC(dc);
-    int width=392,height=64*46;
+    int width=bounds.right,height=bounds.bottom;
     BITMAPINFO bi{};
     bi.bmiHeader={sizeof(BITMAPINFOHEADER),width,-height,1,32,BI_RGB};
     void* bits=nullptr;
     HBITMAP bm=CreateDIBSection(dc,&bi,DIB_RGB_COLORS,&bits,nullptr,0);
     SelectObject(mem,bm);
-    Canvas canvas;
-    CheckRow row; row.canvas=&canvas;
-    Transition heat;
-    bool reduced=path[0]=='c';
-    RECT sheet{0,0,width,height}; FillRect(mem,&sheet,(HBRUSH)GetStockObject(WHITE_BRUSH));
-    HDC frame=CreateCompatibleDC(dc);
-    HBITMAP tile=CreateCompatibleBitmap(dc,width,64);
-    auto previous=SelectObject(frame,tile);
-    HWND mic=GetDlgItem(w,MIC),button=GetDlgItem(w,FOLDER);
-    SetFocus(button);
-    for(int i=0;i<46;++i){
-        RECT client{0,0,width,64};
-        FillRect(frame,&client,(HBRUSH)GetStockObject(WHITE_BRUSH));
-        bool checked=i>=9 && i<40;
-        bool pushed=i==8 || i==39;
-        CheckDlgButton(w,MIC,checked?BST_CHECKED:BST_UNCHECKED);
-        SendMessageW(mic,BM_SETSTATE,pushed,0);
-        row.hover.advance((i>=2 && i<=12)||i>=37?100:0,i*20,reduced);
-        row.mark.advance(checked?100:0,i*20,reduced || !checked);
-        int save=SaveDC(frame);
-
-        row.draw(mic,frame,{0,0,183,44},96);
-        RestoreDC(frame,save);
-        BitBlt(mem,8,64*i+10,183,44,frame,0,0,SRCCOPY);
-        heat.advance((i>=14 && i<17)||(i>=21 && i<=31)?100:0,i*20,reduced);
-        DRAWITEMSTRUCT d{};
-        d.hwndItem=button; d.hDC=frame; d.rcItem={0,0,180,44};
-        if(i==28||i==29) d.itemState=ODS_SELECTED;
-        paintAction(canvas,d,false,heat.value,ActionMark::Folder);
-        BitBlt(mem,204,64*i+10,180,44,frame,0,0,SRCCOPY);
-    }
-    SelectObject(frame,previous); DeleteObject(tile); DeleteDC(frame);
+    PrintWindow(w,mem,PW_CLIENTONLY);
     GdiFlush();
     std::ofstream out(path,std::ios::binary);
     DWORD n=width*height*4;
@@ -211,7 +180,7 @@ int main() {
     assert(GetFocus() == GetDlgItem(w, CAMERA));
     for (int i = 0; i < 8; ++i) key(VK_TAB);
     ShowWindow(GetDlgItem(w,OPEN_PROJECT),SW_HIDE);
-    shot(w); shot(w,"count.bmp"); return 0;
+    click(MIC); click(CONSENT); click(RECORD_TAKE); panel.stopTest(L"Press Ctrl+Alt+S.",26); shot(w); panel.stopTest(L"Double-click the Bloom tray icon.",12); shot(w,"count.bmp"); return 0;
     key(VK_TAB);
     key(VK_TAB);
     space(RECORD_TAKE);
