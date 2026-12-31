@@ -93,7 +93,7 @@ int main() {
     assert(!strip.begin(s,false,false));
     assert(!strip.begin(s,true,false)); // Stop alone cannot cover the conflicts.
     assert(strip.begin(s,true,true));
-    HWND w = strip.handle(); s.fault=Fault::DeviceLost; strip.acknowledge(s); ShowWindow(w,SW_SHOWNA); shot(w); return 0;
+    HWND w = strip.handle(); ShowWindow(w,SW_SHOWNA); shot(w); return 0;
     auto read = [w](int id) {
         wchar_t buf[256];
         GetDlgItemTextW(w,id,buf,256);
