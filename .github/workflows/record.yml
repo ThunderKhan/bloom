@@ -21,6 +21,20 @@ jobs:
           } catch {
             if ($_.Exception.Message -notlike 'Choose a new output folder*') { throw }
           }
+      - name: Report missing tools together in an isolated step
+        shell: pwsh
+        run: |
+          $env:PATH = $env:RUNNER_TEMP
+          $env:ProgramFiles = $env:RUNNER_TEMP
+          ${env:ProgramFiles(x86)} = $env:RUNNER_TEMP
+          try {
+            & ./host/record/windows.ps1 -CheckOnly
+            throw 'Accepted missing tools'
+          } catch {
+            foreach ($tool in 'LLVM 20.1.8','Python 3','Visual Studio x64','Windows SDK 10.0.26100.0') {
+              if (!$_.Exception.Message.Contains($tool)) { throw }
+            }
+          }
       - run: pwsh -NoProfile -File host/record/windows.ps1 -OutputDirectory "$env:RUNNER_TEMP\BloomTrial"
       - name: Keep the tested Windows recorder for the attended trial
         if: github.event.pull_request.head.repo.full_name == github.repository

@@ -26,7 +26,7 @@ try {
 
 try {
     $python = (Get-Command python.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
-    & $python -c 'import json, pathlib, struct, sys, wave; sys.exit(sys.version_info.major != 3)'
+    & $python -c 'import json, pathlib, struct, sys, wave; compile(pathlib.Path(sys.argv[1]).read_bytes(), sys.argv[1], "exec"); sys.exit(sys.version_info.major != 3)' "$PSScriptRoot\check.py"
 } catch { $issues += 'Install Python 3 with the standard library and put python.exe on PATH.' }
 
 $finder = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
