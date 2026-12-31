@@ -17,6 +17,8 @@
 #include <limits>
 #include <vector>
 #include "ids.h"
+#include "../start/paint.hpp"
+#include "../start/interaction.hpp"
 
 namespace timeline {
 using Time = int64_t;
@@ -152,6 +154,9 @@ inline void replaceZoom(std::vector<Zoom>& zooms, size_t index, Zoom moved, Time
 }
 
 class Panel {
+    bloom::start::Canvas canvas;
+    bloom::start::ChoiceFace faces[3]{};
+    bool themed{};
     Host& host;
     View view;
     HWND win{};
@@ -469,6 +474,19 @@ class Panel {
         auto p = reinterpret_cast<Panel*>(GetWindowLongPtrW(h, DWLP_USER));
         if (!p) return FALSE;
         try {
+            if(p->themed) {
+                if(msg==WM_CTLCOLORDLG) return INT_PTR(GetStockObject(WHITE_BRUSH));
+                if(msg==WM_CTLCOLORSTATIC || msg==WM_CTLCOLORBTN) {
+                    HDC dc=reinterpret_cast<HDC>(w);
+                    SetBkColor(dc,RGB(255,255,255));
+                    SetTextColor(dc,RGB(36,31,47));
+                    return INT_PTR(GetStockObject(WHITE_BRUSH));
+                }
+                if(msg==WM_DRAWITEM && reinterpret_cast<DRAWITEMSTRUCT*>(l)->CtlType==ODT_BUTTON) {
+                    bloom::start::paintAction(p->canvas,*reinterpret_cast<DRAWITEMSTRUCT*>(l),w==T_SAVE,0);
+                    return TRUE;
+                }
+            }
             if (msg == WM_CLOSE) {
                 SendMessageW(GetAncestor(h, GA_ROOT), WM_CLOSE, 0, 0);
                 return TRUE;
@@ -490,6 +508,19 @@ public:
         check(!win && InitCommonControlsEx(&init), L"Cannot initialize controls.");
         check(CreateDialogParamW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDD_TIMELINE),
               parent, dialog, LPARAM(this)) != nullptr, L"Cannot create review.");
+        HIGHCONTRASTW hc{sizeof(hc)};
+        themed=SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(hc),&hc,0) && !(hc.dwFlags&HCF_HIGHCONTRASTON);
+        if(themed) {
+            int i=0;
+            for(int id:{T_MARK,T_LAYOUT,T_TRACK}) {
+                auto& face=faces[i++];
+                face.canvas=&canvas;
+                SetWindowSubclass(item(id),bloom::start::ChoiceFace::proc,2,reinterpret_cast<DWORD_PTR>(&face));
+                send(id,CB_SETITEMHEIGHT,WPARAM(-1),MulDiv(28,GetDpiForWindow(win),96));
+            }
+            for(int id:{T_REMOVE,T_APPLY,T_RESET,T_UNDO,T_REDO,T_SAVE})
+                send(id,BM_SETSTYLE,BS_OWNERDRAW,TRUE);
+        }
         check(SetWindowSubclass(item(T_PAD), pad, 1, DWORD_PTR(this)), L"Cannot bind preview.");
         for (int id : {T_START, T_END, T_RULER, T_LEVEL})
             send(id, TBM_SETRANGEMAX, TRUE, id == T_LEVEL ? 200 : range);

@@ -1,6 +1,7 @@
 #pragma once
 #include <windows.h>
 #include <shellapi.h>
+#include "../start/paint.hpp"
 #include <cstdint>
 #include <string>
 
@@ -122,6 +123,8 @@ struct Tray {
 };
 
 class Strip {
+    start::Canvas canvas;
+    bool themed{};
     HWND window{}, buttons[7]{}, status{}, badges{}, timer{}, help{}, preview{};
     HFONT font{}, heading{};
     HICON flower{};
@@ -221,6 +224,7 @@ class Strip {
         for (int i = 0; i < 7; ++i) {
             if (!enabled(i) && GetFocus() == buttons[i]) SetFocus(buttons[6]);
             EnableWindow(buttons[i], enabled(i));
+            if(themed && i<4) InvalidateRect(buttons[i],nullptr,FALSE);
             std::wstring name = i < 4 ? layouts[i] : i == 4 ? (paused ? L"Resume" : L"Pause") :
                                 i == 5 ? L"Mark focus" : L"\u25a0 Stop";
             if (routes.hot[i]) { name += L"   "; name += keys[i]; }
@@ -246,7 +250,23 @@ class Strip {
             return TRUE;
         }
         auto self = reinterpret_cast<Strip*>(GetWindowLongPtrW(w, DWLP_USER));
-        if (!self || !self->active) return FALSE;
+        if (!self) return FALSE;
+        if (self->themed) {
+            if(msg==WM_CTLCOLORDLG) return INT_PTR(GetStockObject(WHITE_BRUSH));
+            if(msg==WM_CTLCOLORSTATIC) {
+                auto dc=reinterpret_cast<HDC>(wp);
+                SetTextColor(dc,GetDlgCtrlID(HWND(lp))==14 ? RGB(87,80,91):RGB(39,34,46));
+                SetBkColor(dc,RGB(255,255,255));
+                return INT_PTR(GetStockObject(WHITE_BRUSH));
+            }
+            if(msg==WM_DRAWITEM && wp>=first && wp<first+7) {
+                int i=int(wp)-first;
+                bool chosen=i<4 && self->active && int(self->s.scene)==i;
+                start::paintAction(self->canvas,*reinterpret_cast<DRAWITEMSTRUCT*>(lp),i==6,chosen?100:0);
+                return TRUE;
+            }
+        }
+        if(!self->active) return FALSE;
         if (msg == WM_HOTKEY && wp >= first && wp < first + 7) {
             if (self->routes.hot[wp-first]) self->act(static_cast<int>(wp-first));
         } else if (msg == trayMessage && wp == 1 && self->routes.tray) {
@@ -286,6 +306,8 @@ public:
                                             dialog, reinterpret_cast<LPARAM>(this));
         if (!window) return false;
         SetWindowTextW(window, L"Bloom   /   Shortcuts use Ctrl+Alt and the key shown");
+        HIGHCONTRASTW hc{sizeof(hc)};
+        themed=SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(hc),&hc,0) && !(hc.dwFlags&HCF_HIGHCONTRASTON);
         UINT dpi = GetDpiForWindow(window);
         auto px = [dpi](int x) { return MulDiv(x, dpi, 96); };
         RECT r{0, 0, px(568), px(252)};
@@ -297,7 +319,7 @@ public:
         auto add = [&](int id, const wchar_t* name, int x, int y, int width, int height) {
             bool button = id >= first && id < first + 7;
             auto h = CreateWindowExW(0, button ? L"BUTTON" : L"STATIC", name,
-                WS_CHILD | WS_VISIBLE | (button ? WS_TABSTOP | BS_PUSHBUTTON : (SS_NOPREFIX | (id==11 ? SS_RIGHT : 0))),
+                WS_CHILD | WS_VISIBLE | (button ? WS_TABSTOP | (themed?BS_OWNERDRAW:BS_PUSHBUTTON) : (SS_NOPREFIX | (id==11 ? SS_RIGHT : 0))),
                 px(x), px(y), px(width), px(height), window, reinterpret_cast<HMENU>(INT_PTR(id)),
                 GetModuleHandleW(nullptr), nullptr);
             SendMessageW(h, WM_SETFONT, reinterpret_cast<WPARAM>(id==11 ? heading : font), FALSE);
