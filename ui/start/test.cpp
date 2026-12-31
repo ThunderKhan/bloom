@@ -147,7 +147,6 @@ int main() {
         assert(IsWindowVisible(GetDlgItem(w,DISPLAY)) && !IsWindowVisible(GetDlgItem(w,SUMMARY)));
         assert(!IsWindowEnabled(GetDlgItem(w, CONFIRM)));
         key(VK_DOWN);
-        shot(w,"count.bmp");
         key(VK_TAB);
         space(CONFIRM);
     };
@@ -175,13 +174,12 @@ int main() {
     MapWindowPoints(nullptr,w,reinterpret_cast<POINT*>(&actions),2);
     if (!(GetWindowLongW(w,GWL_STYLE)&WS_HSCROLL)) assert(actions.right<=bounds.right);
     if (!(GetWindowLongW(w,GWL_STYLE)&WS_VSCROLL)) assert(actions.bottom<=bounds.bottom);
-    ShowWindow(GetDlgItem(w,OPEN_PROJECT),SW_HIDE); shot(w);
     choose();
     assert(label(STATUS_TEXT).find(L"confirm") != wstring::npos);
     assert(!IsWindowVisible(GetDlgItem(w,DISPLAY)) && IsWindowVisible(GetDlgItem(w,SUMMARY)));
     assert(GetFocus() == GetDlgItem(w, CAMERA));
     for (int i = 0; i < 8; ++i) key(VK_TAB);
-    return 0;
+    click(MIC); click(CONSENT); Sleep(175); SendMessageW(w,WM_TIMER,2,0); ShowWindow(GetDlgItem(w,OPEN_PROJECT),SW_HIDE); SetFocus(GetDlgItem(w,RECORD_TAKE)); shot(w); click(MIC); host.deny=true; click(MIC); Sleep(175); SendMessageW(w,WM_TIMER,2,0); shot(w,"count.bmp"); return 0;
     key(VK_TAB);
     key(VK_TAB);
     space(RECORD_TAKE);
