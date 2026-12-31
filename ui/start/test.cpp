@@ -214,9 +214,9 @@ int main() {
     for (int axis : {SB_HORZ,SB_VERT}) {
         SCROLLINFO info{sizeof(info),SIF_ALL};
         assert(GetScrollInfo(w,axis,&info));
-        RECT small{};
-        GetClientRect(w,&small);
-        assert(info.nPage==UINT(axis==SB_VERT ? small.bottom : small.right));
+        RECT viewport{};
+        GetClientRect(w,&viewport);
+        assert(info.nPage==UINT(axis==SB_VERT ? viewport.bottom : viewport.right));
         assert(info.nPage<UINT(info.nMax+1));
     }
     SendMessageW(w,WM_HSCROLL,SB_LEFT,0);
@@ -227,14 +227,20 @@ int main() {
     SendMessageW(w,WM_VSCROLL,SB_BOTTOM,0);
     assert(GetScrollPos(w,SB_VERT)>0);
     choose();
-    RECT camera{}, small{};
-    GetClientRect(w,&small);
+    RECT camera{}, viewport{};
+    GetClientRect(w,&viewport);
     GetWindowRect(GetDlgItem(w,CAMERA),&camera);
     MapWindowPoints(nullptr,w,reinterpret_cast<POINT*>(&camera),2);
-    assert(camera.top>=0 && camera.bottom<=small.bottom);
+    assert(camera.top>=0 && camera.bottom<=viewport.bottom);
     resize(1);
-    GetClientRect(w,&small);
-    assert(EqualRect(&bounds,&small));
+    assert(GetFocus()==GetDlgItem(w,CAMERA));
+    resize(3);
+    GetWindowRect(GetDlgItem(w,CAMERA),&camera);
+    MapWindowPoints(nullptr,w,reinterpret_cast<POINT*>(&camera),2);
+    assert(camera.left>=0 && camera.left<=4);
+    resize(1);
+    GetClientRect(w,&viewport);
+    assert(EqualRect(&bounds,&viewport));
     RECT restored{};
     GetWindowRect(GetDlgItem(w,RECORD_TAKE),&restored);
     MapWindowPoints(nullptr,w,reinterpret_cast<POINT*>(&restored),2);

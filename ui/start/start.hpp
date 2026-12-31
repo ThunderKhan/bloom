@@ -308,8 +308,8 @@ class Panel {
             OffsetRect(&line,0,10*unit);
             SelectObject(dc,body);
             SetTextColor(dc,RGB(219,211,221));
-            auto left=to_wstring(testSeconds)+(testSeconds==1 ? L" second left" : L" seconds left");
-            DrawTextW(dc,left.c_str(),-1,&line,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+            auto timeLeft=to_wstring(testSeconds)+(testSeconds==1 ? L" second left" : L" seconds left");
+            DrawTextW(dc,timeLeft.c_str(),-1,&line,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
         } else if (session && countdown) {
             dark(box);
             bool counting=!cancelling && *countdown && numeral && height>=32*unit;
@@ -575,8 +575,10 @@ class Panel {
         GetWindowRect(focus, &r);
         MapWindowPoints(nullptr, window, reinterpret_cast<POINT*>(&r), 2);
         GetClientRect(window, &client);
-        if (r.left < 4) scroll(left + r.left - 4, SB_HORZ);
-        else if (r.right > client.right - 4 && r.right-r.left < client.right)
+        // For an oversized row keep its checkbox and label start in view.
+        if (r.left < 4 || r.right-r.left >= client.right-8)
+            scroll(left + r.left - 4, SB_HORZ);
+        else if (r.right > client.right - 4)
             scroll(left + r.right - client.right + 4, SB_HORZ);
         if (r.top < 4) scroll(offset + r.top - 4);
         else if (r.bottom > client.bottom - 4) scroll(offset + r.bottom - client.bottom + 4);
@@ -666,6 +668,7 @@ class Panel {
         select(DELAY, take.options.seconds == 5 ? 2 : take.options.seconds == 0 ? 0 : 1);
         check(MOTION, take.options.reduced);
         reset(L"Camera and audio are optional.");
+        ensureFocus();
         SetTimer(window, 1, 100, nullptr);
     }
     static INT_PTR CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
