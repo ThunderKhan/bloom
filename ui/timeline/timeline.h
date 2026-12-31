@@ -324,27 +324,45 @@ class Panel {
     bool apply() {
         if (!pending) return true;
         auto d = view.draft;
-        d.in = readTime(T_IN);
-        d.out = readTime(T_OUT);
+        auto field = [&](int id, auto parse) {
+            try { return parse(id); }
+            catch (const wchar_t*) {
+                SetFocus(item(id));
+                send(id, EM_SETSEL, 0, -1);
+                throw;
+            }
+        };
+        auto time = [&](int id) { return readTime(id); };
+        auto number = [&](int id, double low, double high, const wchar_t* hint) {
+            return field(id, [&](int input) {
+                auto value = read<double>(input);
+                check(value >= low && value <= high, hint);
+                return value;
+            });
+        };
+        d.in = field(T_IN, time);
+        d.out = field(T_OUT, [&](int id) {
+            auto end = readTime(id);
+            check(d.in < end && end <= view.sealed, L"Trim start must precede end within the recording.");
+            return end;
+        });
         d.motion = IsDlgButtonChecked(win, T_MOTION) == BST_CHECKED;
         auto coords = [&](auto& c) {
-            c.x = read<double>(T_X);
-            c.y = read<double>(T_Y);
-            check(c.x >= 0 && c.x <= 1 && c.y >= 0 && c.y <= 1, L"Enter a center position between 0 and 1.");
+            c.x = number(T_X, 0, 1, L"Enter a horizontal position between 0 and 1.");
+            c.y = number(T_Y, 0, 1, L"Enter a vertical position between 0 and 1.");
         };
         if (zoom()) {
             auto z = d.zooms[zi()];
-            z.us = readTime(T_AT);
+            z.us = field(T_AT, time);
             coords(z);
             if (z != d.zooms[zi()]) replaceZoom(d.zooms, zi(), z, view.sealed);
         } else {
             auto& s = d.scenes[marker];
-            if (marker) s.us = readTime(T_AT);
+            if (marker) s.us = field(T_AT, time);
             s.layout = Layout(send(T_LAYOUT, CB_GETCURSEL));
             if (bubble()) {
                 coords(s);
-                s.diameter = read<double>(T_SIZE);
-                check(s.diameter >= .12 && s.diameter <= .40, L"Diameter must be 0.12 to 0.40.");
+                s.diameter = number(T_SIZE, .12, .40, L"Diameter must be 0.12 to 0.40.");
                 double ry = s.diameter / 2, rx = ry * 9 / 16;
                 s.x = std::clamp(s.x, rx, 1-rx);
                 s.y = std::clamp(s.y, ry, 1-ry);
@@ -354,8 +372,7 @@ class Panel {
         if (!d.audio.empty()) {
             auto& a = d.audio[track];
             a.muted = IsDlgButtonChecked(win, T_MUTE) == BST_CHECKED;
-            a.gain = read<double>(T_GAIN);
-            check(a.gain >= 0 && a.gain <= 2, L"Gain must be 0 to 2.");
+            a.gain = number(T_GAIN, 0, 2, L"Gain must be 0 to 2.");
         }
         validate(d, view.sealed, view.camera);
         if (d == view.draft) { fill(); return true; }

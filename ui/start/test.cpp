@@ -216,7 +216,12 @@ int main() {
     auto& s = host.last;
     assert(host.actions == "PCB" && s.display == 42 && s.folder == 17);
     assert(!s.camera && !s.mic && !s.mix && !s.clicks && s.options.seconds == 3);
+    panel.stopTest(L"Press Ctrl+Alt+S.",30);
+    assert(label(STATUS_TEXT).find(L"Ctrl+Alt+S")!=wstring::npos);
+    panel.stopTest(L"Double-click the Bloom tray icon.",12);
+    assert(label(STATUS_TEXT).find(L"tray icon")!=wstring::npos);
     panel.update({1, 2, Phase::arming, 2});
+    panel.stopTest(L"Stale test",1);
     assert(label(STATUS_TEXT).find(L"2 seconds") != wstring::npos);
     panel.update({1, 1, Phase::idle});
     panel.update({2, 3, Phase::idle});

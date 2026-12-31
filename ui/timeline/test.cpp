@@ -144,10 +144,13 @@ int main() {
     assert(key(T_MARK,'Y') && peer.v.draft.zooms.empty());
     auto before = peer.sent.size();
     set(T_OUT,L"1"); click(T_APPLY);
+    assert(GetFocus()==control(T_OUT));
     assert(peer.sent.size()==before && get(T_STATUS).starts_with(L"Trim start"));
     assert(!p.canClose([]{return IDYES;}));
     click(T_RESET);
     set(T_GAIN,L"nan"); click(T_APPLY);
+    assert(GetFocus()==control(T_GAIN));
+    assert(SendMessageW(control(T_GAIN),EM_GETSEL,0,0)==MAKELONG(0,3));
     assert(peer.sent.size()==before);
     set(T_GAIN,L"1.25"); click(T_MUTE); click(T_APPLY);
     assert(peer.v.draft.audio[0].muted && peer.v.draft.audio[0].gain == 1.25);

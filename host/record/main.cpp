@@ -8,7 +8,8 @@ class App final : public Setup {
     live::Strip strip;
     start::Panel setup;
     bool testing{}, testedTray{}, testedKey{}, running{}, cancelled{};
-    Time deadline{}, refreshAt{};
+    Time deadline{}, refreshAt{}, nextTrayCheck{};
+    bool lostTray{};
     std::wstring stopHint;
     unsigned lastSecond{};
     static const wchar_t* recovery(Fault fault) {
@@ -60,8 +61,9 @@ class App final : public Setup {
             }
             const bool early=job->errorCode();
             std::wstring message;
+            if(lostTray) message=L"Bloom stopped because the tray control became unavailable.\n\n";
             if(early) {
-                message=recovery(job->error);
+                message+=recovery(job->error);
                 message+=L"\nKeep any project files for recovery.\n\n";
             }
             message+=early ? L"Verified duration  " : L"Duration  ";
@@ -91,8 +93,7 @@ class App final : public Setup {
                 auto seconds=unsigned((left+999999)/1000000);
                 if(seconds!=lastSecond) {
                     lastSecond=seconds;
-                    auto prompt=stopHint+L"  "+std::to_wstring(seconds)+L"s left. Esc cancels.";
-                    SetDlgItemTextW(panel,STATUS_TEXT,prompt.c_str());
+                    setup.stopTest(stopHint,seconds);
                 }
                 return;
             }
@@ -115,6 +116,12 @@ class App final : public Setup {
                 panel=nullptr;
                 running=true;
             } else strip.acknowledge(s);
+        }
+        if (running && strip.handle() && !lostTray && now()>=nextTrayCheck) {
+            nextTrayCheck=now()+1000000;
+            auto guard=strip.checkStopRoute();
+            lostTray=guard!=live::StopGuard::Available;
+            if (guard==live::StopGuard::Failed) job->abort=true;
         }
         // Avoid synthetic acknowledgements while a real request is awaiting a reply.
         if (running && strip.handle() && now()>=refreshAt) {
@@ -152,13 +159,15 @@ public:
         help+=s.options.seconds ? L"\nThe countdown starts when the test succeeds." : L"\nRecording starts immediately when the test succeeds.";
         help+=L"\n\nUse the same control to stop recording. Bloom records the entire screen "
               L"and all enabled sources, even when hidden.";
+        if(tray) help+=L"\nIf you test the tray icon, Bloom stops if it loses that control.";
         auto missing=routes.unavailableKeys();
         if(!missing.empty()) help+=L"\n\n"+missing;
         if(!recorderDialog(panel,L"Test how to stop recording",help,L"Start test") ||
            !valid(s)) { strip.close(); return 0; }
         lastSecond=0;
         job=std::make_unique<Job>(owner,std::move(in));
-        testing=true; testedTray=testedKey=cancelled=false;
+        testing=true; testedTray=testedKey=cancelled=lostTray=false;
+        nextTrayCheck=0;
         deadline=now()+30000000;
         return 1;
     } catch (...) { strip.close(); job.reset(); return 0; }
@@ -197,7 +206,7 @@ public:
                         testedKey=key; testedTray=tray;
                         testing=false;
                         deadline=now()+s.options.seconds*1000000LL;
-                    } else if (strip.availability().tray) SetDlgItemTextW(panel,STATUS_TEXT,L"Double-click the Bloom tray icon to test Stop.");
+                    } else if (strip.availability().tray) setup.stopTest(stopHint,lastSecond);
                     continue;
                 }
             }

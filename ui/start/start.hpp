@@ -139,6 +139,8 @@ class Panel {
     Selection take;
     Token session{}, generation{};
     std::optional<unsigned> countdown;
+    wstring testAction;
+    unsigned testSeconds{};
     Preferences preferred;
     bool lockedMotion, finished{}, cancelling{}, modal{};
     int fullHeight{}, offset{}, left{};
@@ -290,7 +292,24 @@ class Panel {
             SetDCBrushColor(dc,contrast ? GetSysColor(COLOR_WINDOW) : RGB(39,34,44));
             FillRect(dc,&r,reinterpret_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
         };
-        if (session && countdown) {
+        if (session && !countdown && !testAction.empty() && !cancelling) {
+            dark(box);
+            SetBkMode(dc,TRANSPARENT);
+            RECT line=box;
+            OffsetRect(&line,0,-10*unit);
+            SelectObject(dc,section);
+            SetTextColor(dc,RGB(255,160,186));
+            DrawTextW(dc,L"Test the stop control",-1,&line,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+            OffsetRect(&line,0,10*unit);
+            SelectObject(dc,testAction.size()>22 ? section : heading);
+            SetTextColor(dc,RGB(255,255,255));
+            DrawTextW(dc,testAction.c_str(),-1,&line,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+            OffsetRect(&line,0,10*unit);
+            SelectObject(dc,body);
+            SetTextColor(dc,RGB(219,211,221));
+            auto left=to_wstring(testSeconds)+(testSeconds==1 ? L" second left" : L" seconds left");
+            DrawTextW(dc,left.c_str(),-1,&line,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+        } else if (session && countdown) {
             dark(box);
             bool counting=!cancelling && *countdown && numeral && height>=32*unit;
             if(counting) canvas.paint(dc,box,[&](Canvas& c){
@@ -446,6 +465,7 @@ class Panel {
         closeInputs();
         session = generation = take.display = 0;
         countdown.reset();
+        testAction.clear();
         cancelling = false;
         choices.clear();
         SendMessageW(item(DISPLAY), CB_RESETCONTENT, 0, 0);
@@ -736,6 +756,21 @@ public:
         bool handled = window && IsDialogMessageW(window, &msg);
         if (window && (msg.message == WM_KEYDOWN || msg.message == WM_KEYUP)) ensureFocus();
         return handled;
+    }
+    void stopTest(const wstring& action,unsigned seconds) {
+        if (!window || !session || cancelling || countdown || !seconds) return;
+        bool changed=testAction!=action;
+        testAction=action;
+        testSeconds=seconds;
+        if (changed) {
+            SetDlgItemTextW(window,VIEW_LABEL,take.options.seconds ?
+                L"The countdown starts when the test succeeds." :
+                L"Recording starts immediately after the test.");
+            status(action+L" Esc cancels.");
+        }
+        if(contrast) SetDlgItemTextW(window,STATUS_TEXT,
+            (action+L" "+to_wstring(seconds)+L"s left. Esc cancels.").c_str());
+        InvalidateRect(item(PREVIEW),nullptr,FALSE);
     }
     void update(const Snapshot& s) {
         if (!window || !session || finished || s.session != session ||

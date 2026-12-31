@@ -113,6 +113,8 @@ inline HICON flowerIcon(UINT dpi) {
     return handle;
 }
 
+enum class StopGuard { Available, Stopping, Failed };
+
 struct Tray {
     void* context{};
     BOOL (*notify)(void*, DWORD, NOTIFYICONDATAW*) =
@@ -140,7 +142,7 @@ class Strip {
     Snapshot s{};
     Submit submit;
     void* context;
-    bool active{}, rejected{}, confirming{};
+    bool active{}, rejected{}, confirming{}, reliesOnTray{};
     Command sent{};
     bool awaitingEarlierReply{};
     std::wstring last;
@@ -379,10 +381,21 @@ public:
             (initial.state != State::Recording && initial.state != State::Paused)) return false;
         s = initial;
         active = true;
+        reliesOnTray=testedTray && !(testedKey && routes.hot[6]);
         refresh();
         if (!routes.readyFor(initial, testedKey, testedTray)) { close(); return false; }
         if (routes.excluded) ShowWindow(window, SW_SHOWNOACTIVATE);
         return true;
+    }
+
+    // Probe even when no command changes the tray tooltip (including pause).
+    // A registered shortcut that the user never tested is not a fallback.
+    StopGuard checkStopRoute() {
+        if (!active || !reliesOnTray || !enabled(6)) return StopGuard::Available;
+        if (routes.tray && tray.notify(tray.context,NIM_MODIFY,&icon)) return StopGuard::Available;
+        routes.tray=false;
+        act(6);
+        return sent==Command::Stop ? StopGuard::Stopping : StopGuard::Failed;
     }
 
     // Supply ordered acknowledgements. Return false for stale or closed sessions.

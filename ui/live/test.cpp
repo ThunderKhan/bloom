@@ -211,6 +211,7 @@ int main() {
     s.fault = Fault::None;
     tray.failModify=true;
     assert(strip.acknowledge(s));
+    assert(strip.checkStopRoute()==StopGuard::Available);
     assert(!strip.availability().tray && read(14).starts_with(L"Tray unavailable."));
     assert(read(14).find(L"Double-click")==std::wstring::npos);
     s.state = State::Finalizing;
@@ -221,5 +222,22 @@ int main() {
     assert(UnregisterHotKey(nullptr,71));
     assert(UnregisterHotKey(nullptr,73));
     strip.close();
+    for (auto state : {State::Recording,State::Paused}) {
+        for (bool accept : {true,false}) {
+            Queue sink;
+            sink.accept=accept;
+            TestTray shell;
+            Strip guard(Queue::send,&sink,{&shell,TestTray::notify,TestTray::choose});
+            assert(guard.prepare(false));
+            Snapshot take{42,3,state,Scene::Bubble,true,true,true,false,3000000,2000000};
+            assert(guard.begin(take,false,true));
+            assert(guard.checkStopRoute()==StopGuard::Available && !sink.count);
+            shell.failModify=true;
+            assert(guard.checkStopRoute()==(accept ? StopGuard::Stopping : StopGuard::Failed));
+            if (accept) guard.checkStopRoute();
+            assert(sink.count==1 && sink.last.command==Command::Stop);
+            guard.close();
+        }
+    }
     puts("Live controls: conflict, hidden strip, ordered replies and cleanup passed");
 }
