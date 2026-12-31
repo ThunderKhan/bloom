@@ -27,26 +27,31 @@ void commandGuards() {
 }
 
 void sessionGuards() {
-    Session s;
-    assert(!s.send(Start));
-    s.v[7]=1;
-    s.apply(Configure);
+    Session empty;
+    assert(!empty.send(Start));
+    Session s(Session::Sources{1});
+    assert(s.hasDisplay());
     s.apply(Start);
     s.apply(Cancel);
-    assert(!s.v[7] && !s.send(Op::Started));
+    assert(!s.hasDisplay() && !s.send(Op::Started));
     for (auto f:{Fault::Permission,Fault::DeviceLost,Fault::Overload}) {
-        Session t;
-        t.v[7]=1;
-        t.apply(Configure);
+        Session t(Session::Sources{1});
         t.apply(Start);
         t.apply(Begin);
         t.apply(Op::Started);
         assert(!t.point(false,2,2,1920,1080));
         t.apply(Tick,5100000);
+        for (int unknown : {0,17}) {
+            assert(!t.send(static_cast<Op>(unknown)));
+            auto unchanged=t.snapshot();
+            assert(unchanged.state==bloom::live::State::Recording && unchanged.screen);
+            assert(unchanged.elapsedUs==5100000 && unchanged.fault==Fault::None);
+        }
         if (f==Fault::Permission) t.apply(Lock); else t.apply(Lost,int(f));
         assert(!t.point(true,2,2,1920,1080));
         t.apply(Sealed,5000000);
-        assert(t.v[2]==5 && t.v[6]==5000000 && t.v[13]==int(f));
+        auto result=t.snapshot();
+        assert(result.state==bloom::live::State::Review && result.sealedUs==5000000 && result.fault==f);
     }
     Pcm pcm;
     int16_t sample[]{1,-1};
@@ -103,12 +108,11 @@ void sessionGuards() {
 }
 
 void exercise(const std::filesystem::path& folder) {
-    Session s;
     Input in;
     in.selection={1,2,3,4,5,bloom::start::Scene::bubble,true,{}};
     in.folder=folder;
-    s.v[7]=1; s.v[8]=2; s.v[9]=3; s.v[10]=4; s.v[11]=1;
-    s.apply(Configure,1); s.apply(Start); s.apply(Begin);
+    Session s({1,2,3,4,true},bloom::live::Scene::Bubble);
+    s.apply(Start); s.apply(Begin);
     Writer writer(folder,{true,2,2,true});
     BYTE white[16]{}, black[16]{};
     memset(white,255,16);
@@ -120,7 +124,8 @@ void exercise(const std::filesystem::path& folder) {
         s.apply(Op::Started);
         auto snapshot=s.snapshot();
         assert(snapshot.screen && snapshot.camera && snapshot.mic && snapshot.mix);
-        Interval src(in,s.v[5]);
+        assert(s.elapsedUs()==(part ? 2000000 : 0));
+        Interval src(in,s.elapsedUs());
         src.origin=part ? 15000000 : 10000000;
         Pipeline pipeline(writer,src);
         for(int i=0;i<(part?120:60);++i) {
@@ -171,7 +176,7 @@ void exercise(const std::filesystem::path& folder) {
     writer.finish(true);
     writer.check();
     s.apply(Sealed,writer.committed());
-    assert(s.v[2]==5 && s.v[5]==6000000 && s.v[15]==1);
+    assert(s.snapshot().state==bloom::live::State::Review && s.elapsedUs()==6000000 && s.revision()==1);
     assert(std::filesystem::exists(folder/"complete.json"));
 }
 int wmain(int argc,wchar_t** argv) {

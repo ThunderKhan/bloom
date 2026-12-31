@@ -4,7 +4,7 @@ namespace bloom_session
 // are tied to that take and checked before dispatch.
 @export("record_command")
 pub fn record_command(mut v: [i64], op: i64, arg: i64) -> i64 {
-    if v.len() != 16 { return 0 }
+    if v.len() != 16 || op < 1 || op > 16 { return 0 }
     let sources = Sources { display: v[7].to_u64(), camera: v[8].to_u64(),
         mic: v[9].to_u64(), mix: v[10].to_u64(), clicks: v[11] != 0 }
     let s = Session {}

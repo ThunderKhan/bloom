@@ -36,9 +36,29 @@ inline Time active(Time origin,Time wall,Time offset) {
 }
 enum Op : int { Configure=1,Start,Begin,Started,Tick,Scene,Mark,Pause,Paused,Resume,
                 Stop,Sealed,Lost,Cancel,Dropped,Lock };
-struct Session {
-    Time v[16]{};
-    bool send(Op op,Time arg=0) { return record_command(v,16,op,arg)==1; }
+// Only this adapter interprets the slots shared with session-bridge.blood.
+class Session {
+    static constexpr int slots=16;
+    Time v[slots]{};
+public:
+    struct Sources {
+        uint64_t display, camera{}, mic{}, mix{};
+        bool clicks{};
+    };
+    Session()=default;
+    explicit Session(Sources sources,live::Scene scene=live::Scene::Screen) {
+        v[7]=sources.display; v[8]=sources.camera; v[9]=sources.mic;
+        v[10]=sources.mix; v[11]=sources.clicks;
+        apply(Configure,int(scene));
+    }
+    bool hasDisplay() const { return v[7]!=0; }
+    bool finalizing() const { return v[2]==4; }
+    Time elapsedUs() const { return v[5]; }
+    Time revision() const { return v[15]; }
+    bool acceptsPoint(bool manual) const {
+        return v[2]==2 && !v[3] && v[4]!=2 && (manual || v[11]);
+    }
+    bool send(Op op,Time arg=0) { return record_command(v,slots,op,arg)==1; }
     void apply(Op op,Time arg=0) { need(send(op,arg),Fault::InvalidState); }
     live::Snapshot snapshot() const {
         using S=live::State;
@@ -50,7 +70,7 @@ struct Session {
     }
     std::optional<groups::Event> point(bool manual,int x,int y,int width,int height) {
         double pos[2]{};
-        if (v[2]!=2 || v[3] || !record_point(manual,v[11],v[4]!=2,x,y,width,height,v[5],pos,2))
+        if (!acceptsPoint(manual) || !record_point(manual,v[11],v[4]!=2,x,y,width,height,v[5],pos,2))
             return {};
         if (manual && !send(Mark)) return {};
         return groups::Event{v[5],0,manual?Kind::Focus:Kind::Click,pos[0],pos[1]};

@@ -17,11 +17,9 @@ struct Job {
     std::atomic<Time> elapsed{};
     Fault error{};
     Time saved{};
-    Job(HWND hwnd,Input input):owner(hwnd),in(std::move(input)) {
-        auto& s=in.selection;
-        session.v[7]=s.display; session.v[8]=s.camera; session.v[9]=s.mic;
-        session.v[10]=s.mix; session.v[11]=s.clicks;
-        session.apply(Configure,int(s.scene));
+    Job(HWND hwnd,Input input):owner(hwnd),in(std::move(input)),
+        session({in.selection.display,in.selection.camera,in.selection.mic,
+                 in.selection.mix,in.selection.clicks},live::Scene(in.selection.scene)) {
         session.apply(Start);
     }
     ~Job(){ abort=true; if(worker.joinable()) worker.join(); }
@@ -54,7 +52,7 @@ struct Job {
         return r;
     }
     void point(Pipeline& pipeline,bool manual) {
-        if (session.v[4]==2 || (!manual && !in.selection.clicks)) return;
+        if (!session.acceptsPoint(manual)) return;
         POINT p{};
         if (!GetCursorPos(&p) || !PtInRect(&in.bounds,p)) return;
         DWORD pid{};
@@ -71,7 +69,7 @@ struct Job {
     bool capture(Writer& writer) {
         inspect();
         if (stopPending()) { session.apply(Stop); return false; }
-        Interval src(in,session.v[5]);
+        Interval src(in,session.elapsedUs());
         src.open();
         Time deadline=now()+10000000;
         while (!src.primed()) {
@@ -152,7 +150,7 @@ struct Job {
                     }
                     Sleep(5);
                 }
-                if(session.v[2]==4) break;
+                if(session.finalizing()) break;
             }
             writer->finish(true);
             writer->check();
@@ -160,7 +158,7 @@ struct Job {
           catch (...) { error=Fault::Encode; }
         if(writer) { writer->finish(false); saved=writer->committed(); }
         if(error!=Fault::None) session.send(Lost,int(error));
-        if(session.v[2]==4) session.send(Sealed,saved);
+        if(session.finalizing()) session.send(Sealed,saved);
         if(!errorCode() && (!saved || saved!=elapsed)) error=Fault::Encode;
         done=true;
         PostMessageW(owner,updated,0,0);
