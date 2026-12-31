@@ -81,7 +81,7 @@ int main() {
     auto owner = CreateWindowExW(0, L"STATIC", L"F2", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
         0,0,1000,700,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
     assert(owner);
-    Fake peer;
+    Fake peer; peer.v.draft.audio.clear();
     Panel p(peer, peer.v);
     auto win = p.create(owner); shot(win); return 0;
     auto control = [&](int id){ return GetDlgItem(win,id); };

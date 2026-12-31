@@ -212,6 +212,7 @@ class Panel {
     void enableFields() {
         for (int id : {T_X, T_Y, T_PAD}) EnableWindow(item(id), zoom() || bubble());
         EnableWindow(item(T_SIZE), bubble());
+        ShowWindow(item(T_SIZE_HINT), bubble() ? SW_SHOWNA : SW_HIDE);
         EnableWindow(item(T_REMOVE), zoom() && !pending);
         EnableWindow(item(T_AT), marker != 0);
         EnableWindow(item(T_LAYOUT), !zoom() && view.camera);
@@ -354,7 +355,7 @@ class Panel {
         if (filling) return;
         if (code == EN_CHANGE || (code == CBN_SELCHANGE && id == T_LAYOUT) ||
             (code == BN_CLICKED && (id == T_MOTION || id == T_MUTE))) {
-            if (!pending) announce(L"Apply or reset your changes before selecting another scene or track.");
+            if (!pending) announce(L"Apply or reset your edits to switch scenes or tracks.");
             pending = true;
             enableFields();
             return;
@@ -545,6 +546,7 @@ public:
         }
         for (auto& a : view.draft.audio) add(T_TRACK, a.mic ? L"Microphone" : L"Computer audio");
         if (view.draft.audio.empty()) {
+            for (int id : {T_MUTE, T_GAIN_LABEL, T_GAIN, T_LEVEL_LABEL, T_LEVEL}) ShowWindow(item(id),SW_HIDE);
             add(T_TRACK, L"No audio");
             send(T_TRACK, CB_SETCURSEL, 0);
         }

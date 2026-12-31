@@ -166,14 +166,14 @@ class Panel {
     void guide() {
         if (session || finished) return;
         if (denied(CAMERA) || denied(MIC) || denied(MIX))
-            status(L"Uncheck unavailable sources or allow access in Windows and try again.");
+            status(L"Uncheck unavailable inputs or check permissions.");
         else if (!take.display)
             status(choices.empty() ? L"Choose a screen to begin." :
-                index(DISPLAY)<0 ? L"Select the matching display number." : L"Confirm the display number to continue.");
+                index(DISPLAY)<0 ? L"Select the matching display number." : L"Check that the numbers match.");
         else if (!enough()) status(L"Change folder to save on another drive.");
-        else if (!checked(CONSENT)) status(L"Please confirm the sources and folder.");
-        else status(take.options.seconds ? L"Test Stop to begin the countdown." :
-                    L"Recording starts as soon as you test Stop.");
+        else if (!checked(CONSENT)) status(L"Check your sources and folder, then confirm.");
+        else status(take.options.seconds ? L"Test the stop control to start the countdown." :
+                    L"Recording starts as soon as you test the stop control.");
     }
     void meters() {
         if (take.camera && !session) InvalidateRect(item(PREVIEW), nullptr, FALSE);
@@ -232,7 +232,7 @@ class Panel {
         SetBkMode(dc,TRANSPARENT);
         SetTextColor(dc,RGB(255,251,252));
         SelectObject(dc,section);
-        auto title=selected ? L"Display "+to_wstring(selected->number) : wstring(choices.empty() ? L"Layout preview" : L"Confirm your screen");
+        auto title=selected ? L"Display "+to_wstring(selected->number) : wstring(choices.empty() ? L"Layout preview" : L"Waiting for confirmation");
         RECT label=area;
         OffsetRect(&label,0,compact?0:int(10*u));
         DrawTextW(dc,title.c_str(),-1,&label,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
@@ -355,13 +355,18 @@ class Panel {
         InvalidateRect(item(CONFIRM),nullptr,FALSE);
         SetDlgItemTextW(window,VIEW_LABEL,session ? L"Preview paused while you test Stop" :
             denied(CAMERA) ? L"Camera unavailable" :
-            !take.camera ? L"Layout only. Screen capture has not started." :
-            take.scene==Scene::screen ? L"Your camera records separately from the screen." :
+            !take.camera ? L"Screen capture hasn\u2019t started." :
+            take.scene==Scene::screen ? L"Your camera records separately." :
             take.scene==Scene::presenter ? L"Camera preview for presenter mode" :
             L"Layout preview with your camera");
         InvalidateRect(item(PREVIEW),nullptr,FALSE);
         // A denied checkbox stays checked until explicitly disabled. Keep
         // the reason visible even when other controls change the status.
+        // A meter represents live samples, not an unavailable or paused input.
+        ShowWindow(item(MIC_BAR),take.mic && idle ? SW_SHOWNA : SW_HIDE);
+        ShowWindow(item(MIX_BAR),take.mix && idle ? SW_SHOWNA : SW_HIDE);
+        ShowWindow(item(MIC_LEVEL),denied(MIC) ? SW_HIDE : SW_SHOWNA);
+        ShowWindow(item(MIX_LEVEL),denied(MIX) ? SW_HIDE : SW_SHOWNA);
         SetDlgItemTextW(window, CAMERA, checked(CAMERA) && !take.camera ? L"Camera unavailable" : L"Camera");
         SetDlgItemTextW(window, MIC, checked(MIC) && !take.mic ? L"Mic unavailable" : L"Microphone");
         SetDlgItemTextW(window, MIX, checked(MIX) && !take.mix ? L"Sound unavailable" : L"Computer audio");
@@ -381,7 +386,7 @@ class Panel {
               to_wstring((reserve + take.groupBudget() - folder.freeBytes + 1048575) >> 20) + L" MB." :
             ((folder.freeBytes-reserve)/take.groupBudget()<12 ? wstring(L"Under 1 min") :
              L"About "+to_wstring((folder.freeBytes-reserve)/take.groupBudget()/12)+L" min") +
-            L" available. Anyone with folder access can view the files.";
+            L" left. Anyone with folder access can watch the recording.";
         SetDlgItemTextW(window, SPACE_LEFT, capacity.c_str());
         wstring summary = choices.empty() ? L"No display selected" : L"Display confirmation pending";
         for (auto& d : choices) if (take.display && d.id == take.display) summary = L"Display " + to_wstring(d.number);
@@ -445,12 +450,12 @@ class Panel {
             reset(L"Choose a display in the system picker.");
             choices = host.pick(window);
             for (auto& d : choices) add(DISPLAY, d.label().c_str());
-            status(choices.empty() ? L"Selection cancelled." : L"Match the screen number to the one you picked in Windows.");
+            status(choices.empty() ? L"Selection cancelled." : L"Select the screen you picked in Windows.");
             refresh();
             SetFocus(item(choices.empty() ? PICK : DISPLAY));
         } else if (id == CONFIRM) {
             auto d = choices.at(index(DISPLAY));
-            if (!d.id || !host.confirm(d.id)) reset(L"Those screens did not match. Choose the same screen twice.");
+            if (!d.id || !host.confirm(d.id)) reset(L"The numbers didn\u2019t match. Choose the screen again.");
             else {
                 take.display = d.id;
                 SetFocus(item(CAMERA));
@@ -460,15 +465,10 @@ class Panel {
             Token& t = id == CAMERA ? take.camera : id == MIC ? take.mic : take.mix;
             if (checked(id)) {
                 t = host.preview(window, id);
-                if (!t) {
-                    closeInputs(true);
-                    status(wstring(id == CAMERA ? L"Camera" : id == MIC ? L"Microphone" : L"Playback") +
-                           L" unavailable. Uncheck to disable or retry after checking permissions.");
-                }
+                if (!t) closeInputs(true);
             } else {
                 if (t) host.closePreview(t);
                 t = 0;
-                status(L"Input disabled.");
             }
             if (id == CAMERA) layouts();
             SetFocus(item(id));
