@@ -7,15 +7,26 @@
 namespace bloom::start {
 // Cubic.Out adapted from tween.js v25.0.0, src/Easing.ts (MIT).
 // See tween-LICENSE.txt. No JS runtime or background animation loop.
+inline constexpr UINT motionFrameMs=16;
+inline constexpr unsigned fullTransitionMs=150;
+
 struct Transition {
     int value{}, from{}, target{};
     ULONGLONG began{};
+    unsigned duration{fullTransitionMs};
     bool advance(int goal, ULONGLONG now, bool reduced) {
         int before=value;
-        if (goal!=target) { from=value; target=goal; began=now; }
-        if (reduced || now-began>=150) value=target;
+        if (goal!=target) {
+            from=value;
+            target=goal;
+            began=now;
+            // Reverse from the last painted value. Short reversals need less time.
+            const int distance=target>from ? target-from : from-target;
+            duration=(fullTransitionMs*distance+99)/100;
+        }
+        if (reduced || now-began>=duration) value=target;
         else if (value!=target) {
-            double t=double(now-began)/150.0-1;
+            double t=double(now-began)/duration-1;
             value=int(from+(target-from)*(1+t*t*t)+0.5);
         }
         return before!=value;
@@ -30,7 +41,7 @@ inline COLORREF blend(COLORREF a,COLORREF b,int percent) {
 
 struct CheckRow {
     Transition hover,mark;
-    bool unavailable{};
+    bool unavailable{}, keyboard{};
     Canvas* canvas{};
     static LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR ref) {
         auto& self=*reinterpret_cast<CheckRow*>(ref);
@@ -53,7 +64,10 @@ struct CheckRow {
             if(msg==WM_PAINT) EndPaint(w,&ps);
             return 0;
         }
+        // Native Space activation sends its click synchronously during key-up.
+        if(msg==WM_KEYUP) self.keyboard=true;
         auto result=DefSubclassProc(w,msg,wp,lp);
+        if(msg==WM_KEYUP) self.keyboard=false;
         if(msg==BM_SETSTATE || msg==BM_SETCHECK || msg==WM_SETFOCUS ||
            msg==WM_KILLFOCUS || msg==WM_ENABLE || msg==WM_UPDATEUISTATE)
             InvalidateRect(w,nullptr,FALSE);
@@ -75,7 +89,7 @@ struct CheckRow {
         SelectObject(dc,GetStockObject(DC_PEN));
         auto panel=pushed?RGB(249,224,232):blend(white,RGB(253,240,244),hot);
         int x=inset,y=inset;
-        auto edge=on ? (active?accent:RGB(112,107,117)) : blend(ui::border,accent,hot);
+        auto edge=on ? (active?blend(RGB(145,18,56),accent,mark.value):RGB(112,107,117)) : blend(ui::border,accent,hot);
         float scale=size/18.f;
         if(!canvas || !canvas->paint(dc,r,[&](Canvas& c){
             c.rect(0,0,float(r.right),float(row),6*scale,panel,ui::focus,focus?2*scale:0);

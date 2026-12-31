@@ -32,7 +32,7 @@ inline void paintAction(Canvas& canvas, const DRAWITEMSTRUCT& d, bool primary, i
     FillRect(dc, &box, reinterpret_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)));
     SelectObject(dc, GetStockObject(DC_BRUSH));
     SelectObject(dc, GetStockObject(DC_PEN));
-    if (pressed) InflateRect(&box,-1,-1);
+    // Press changes color immediately without moving the border or label.
     SetDCBrushColor(dc, fill);
     SetDCPenColor(dc, edge);
     RoundRect(dc, box.left, box.top, box.right, box.bottom, h/3, h/3);

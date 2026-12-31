@@ -95,15 +95,24 @@ class Panel {
     bool contrast{};
     unsigned levels[2]{};
     UINT_PTR animationTimer{};
+    HWND tracked{};
     Transition heat[6]{};
     Canvas canvas;
     ChoiceFace faces[3]{};
     CheckRow rows[6]{};
     static constexpr int checks[]{CAMERA,MIC,MIX,CLICKS,MOTION,CONSENT};
     static constexpr int actions[]{PICK, CONFIRM, FOLDER, OPEN_PROJECT, RECORD_TAKE, IDCANCEL};
-    void hover() {
+    void hover(bool finish=false) {
         POINT cursor{};
         HWND over=GetCursorPos(&cursor)?WindowFromPoint(cursor):nullptr;
+        if (over!=tracked) {
+            tracked=nullptr;
+            if(over && GetParent(over)==window) {
+                TRACKMOUSEEVENT leave{sizeof(leave),TME_LEAVE,over,0};
+                if(TrackMouseEvent(&leave)) tracked=over;
+            }
+        }
+        const bool instant=finish || take.options.reduced || !IsWindowVisible(window);
         auto now=GetTickCount64();
         bool moving=false;
         for(int i=0;i<6;++i) {
@@ -111,15 +120,18 @@ class Panel {
             HWND row=item(checks[i]);
             auto target=[&](HWND child){return over==child && IsWindowEnabled(child)?100:0;};
             auto& visual=rows[i];
-            if(heat[i].advance(target(button),now,take.options.reduced))
+            if(heat[i].advance(target(button),now,instant))
                 InvalidateRect(button,nullptr,FALSE);
-            bool changed=visual.hover.advance(target(row),now,take.options.reduced);
+            bool changed=visual.hover.advance(target(row),now,instant);
             bool on=checked(checks[i]);
-            if(visual.mark.advance(on?100:0,now,!on || take.options.reduced)) changed=true;
+            if(visual.mark.advance(on?100:0,now,!on || instant || visual.keyboard || !IsWindowEnabled(row))) changed=true;
             if(changed) InvalidateRect(row,nullptr,FALSE);
             moving |= heat[i].moving() || visual.hover.moving() || visual.mark.moving();
         }
-        if(moving && !animationTimer) animationTimer=SetTimer(window,2,16,nullptr);
+        if(moving && !animationTimer) {
+            animationTimer=SetTimer(window,2,motionFrameMs,nullptr);
+            if(!animationTimer) hover(true);
+        }
         if(!moving && animationTimer) { KillTimer(window,2); animationTimer=0; }
     }
     Folder folder;
@@ -533,6 +545,7 @@ class Panel {
         ScrollWindow(window, axis==SB_HORZ ? current-next : 0,
                      axis==SB_VERT ? current-next : 0, nullptr, nullptr);
         current = next;
+        if (!contrast) hover();
     }
     void ensureFocus() {
         HWND focus = GetFocus();
@@ -627,8 +640,7 @@ class Panel {
         case WM_COMMAND: self->command(LOWORD(wp), HIWORD(wp)); return TRUE;
         case WM_CLOSE: self->command(IDCANCEL, 0); return TRUE;
         case WM_TIMER:
-            if (wp==2) { self->hover(); return TRUE; }
-            if (!self->contrast) self->hover();
+            if (wp==2) { if(self->animationTimer) self->hover(); return TRUE; }
             if (!self->session && !self->modal) self->meters();
             return TRUE;
         case WM_MOUSEWHEEL:
@@ -715,7 +727,12 @@ public:
                                   nullptr, proc, LPARAM(this));
     }
     bool translate(MSG& msg) {
-        if (window && !contrast && msg.message==WM_MOUSEMOVE && !modal) hover();
+        if (window && !contrast && !modal &&
+            ((msg.message==WM_MOUSEMOVE && msg.hwnd!=tracked) ||
+             (msg.message==WM_MOUSELEAVE && msg.hwnd==tracked))) {
+            tracked=nullptr;
+            hover();
+        }
         bool handled = window && IsDialogMessageW(window, &msg);
         if (window && (msg.message == WM_KEYDOWN || msg.message == WM_KEYUP)) ensureFocus();
         return handled;
