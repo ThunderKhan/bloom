@@ -203,7 +203,43 @@ int main() {
     MapWindowPoints(nullptr,w,reinterpret_cast<POINT*>(&actions),2);
     if (!(GetWindowLongW(w,GWL_STYLE)&WS_HSCROLL)) assert(actions.right<=bounds.right);
     if (!(GetWindowLongW(w,GWL_STYLE)&WS_VSCROLL)) assert(actions.bottom<=bounds.bottom);
+    // Exercise a constrained work area independently of the runner display.
+    RECT original{};
+    GetWindowRect(w,&original);
+    auto resize=[&](int divisor) {
+        assert(SetWindowPos(w,nullptr,0,0,(original.right-original.left)/divisor,
+                            (original.bottom-original.top)/divisor,SWP_NOMOVE|SWP_NOZORDER));
+    };
+    resize(2);
+    for (int axis : {SB_HORZ,SB_VERT}) {
+        SCROLLINFO info{sizeof(info),SIF_ALL};
+        assert(GetScrollInfo(w,axis,&info));
+        RECT small{};
+        GetClientRect(w,&small);
+        assert(info.nPage==UINT(axis==SB_VERT ? small.bottom : small.right));
+        assert(info.nPage<UINT(info.nMax+1));
+    }
+    SendMessageW(w,WM_HSCROLL,SB_LEFT,0);
+    SendMessageW(w,WM_MOUSEHWHEEL,MAKEWPARAM(0,WHEEL_DELTA),0);
+    assert(GetScrollPos(w,SB_HORZ)>0);
+    SendMessageW(w,WM_MOUSEWHEEL,MAKEWPARAM(MK_SHIFT,WHEEL_DELTA),0);
+    assert(GetScrollPos(w,SB_HORZ)==0);
+    SendMessageW(w,WM_VSCROLL,SB_BOTTOM,0);
+    assert(GetScrollPos(w,SB_VERT)>0);
     choose();
+    RECT camera{}, small{};
+    GetClientRect(w,&small);
+    GetWindowRect(GetDlgItem(w,CAMERA),&camera);
+    MapWindowPoints(nullptr,w,reinterpret_cast<POINT*>(&camera),2);
+    assert(camera.top>=0 && camera.bottom<=small.bottom);
+    resize(1);
+    GetClientRect(w,&small);
+    assert(EqualRect(&bounds,&small));
+    RECT restored{};
+    GetWindowRect(GetDlgItem(w,RECORD_TAKE),&restored);
+    MapWindowPoints(nullptr,w,reinterpret_cast<POINT*>(&restored),2);
+    if (!(GetWindowLongW(w,GWL_STYLE)&(WS_HSCROLL|WS_VSCROLL)))
+        assert(EqualRect(&actions,&restored));
     assert(label(PICK)==L"Change screen");
     assert(label(STATUS_TEXT).find(L"confirm") != wstring::npos);
     assert(!IsWindowVisible(GetDlgItem(w,DISPLAY)) && IsWindowVisible(GetDlgItem(w,SUMMARY)));
