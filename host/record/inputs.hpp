@@ -42,6 +42,36 @@ struct Readback {
     }
 };
 
+// Preserve actionable adapter results across the recorder boundary.
+inline Fault captureFault(display::Result r) {
+    using R=display::Result;
+    switch (r) {
+    case R::permission: return Fault::Permission;
+    case R::resolution: case R::color: case R::unsupported: return Fault::Unsupported;
+    case R::overload: return Fault::Overload;
+    default: return Fault::DeviceLost;
+    }
+}
+inline Fault captureFault(camera::Result r) {
+    using R=camera::Result;
+    switch (r) {
+    case R::permission: return Fault::Permission;
+    case R::unsupported: return Fault::Unsupported;
+    case R::overload: return Fault::Overload;
+    default: return Fault::DeviceLost;
+    }
+}
+inline Fault captureFault(audio::Status r) {
+    using R=audio::Status;
+    switch (r) {
+    case R::ok: return Fault::None;
+    case R::permission: return Fault::Permission;
+    case R::unsupported: return Fault::Unsupported;
+    case R::overflow: return Fault::Overload;
+    default: return Fault::DeviceLost;
+    }
+}
+
 struct Interval {
     const Input& in;
     Time origin{},offset{};
@@ -53,31 +83,44 @@ struct Interval {
     Interval(const Input& input,Time activeOffset):in(input),offset(activeOffset) {
         pcm[0].first=pcm[1].first=tick(offset,48000);
     }
+    void fail(Fault reason) {
+        Fault expected=Fault::None;
+        failed.compare_exchange_strong(expected,reason);
+    }
     void open() {
         screen=std::jthread([this](std::stop_token stop){
             try {
                 winrt::init_apartment();
                 Readback read;
                 auto r=display::run(in.item,in.monitor,stop,[&](auto surface,Time time){
-                    video[0].push(time/10,read(surface));
+                    try { video[0].push(time/10,read(surface)); }
+                    catch (Fault f) {
+                        if (!stop.stop_requested()) fail(f);
+                        return false;
+                    }
                     return true;
                 });
-                if (!stop.stop_requested()) failed=r==display::Result::permission ?
-                    Fault::Permission : Fault::DeviceLost;
-            } catch (...) { failed=Fault::DeviceLost; }
+                if (!stop.stop_requested()) fail(captureFault(r));
+            } catch (...) { fail(Fault::DeviceLost); }
         });
         if (in.selection.camera) cameraWorker=std::jthread([this](std::stop_token stop){
             try {
                 winrt::init_apartment();
                 auto r=camera::run(true,in.camera,stop,now,[&](camera::Mode m,IMFSample* s,Time t){
                     auto bgra=copyCamera(m,s);
-                    if (bgra.empty()) return false;
-                    video[1].push(t,convert(bgra.data(),m.width*4,m.width,m.height,true));
+                    if (bgra.empty()) {
+                        if (!stop.stop_requested()) fail(Fault::DeviceLost);
+                        return false;
+                    }
+                    try { video[1].push(t,convert(bgra.data(),m.width*4,m.width,m.height,true)); }
+                    catch (Fault f) {
+                        if (!stop.stop_requested()) fail(f);
+                        return false;
+                    }
                     return true;
                 });
-                if (!stop.stop_requested()) failed = r==camera::Result::permission ?
-                    Fault::Permission : Fault::DeviceLost;
-            } catch (...) { failed=Fault::DeviceLost; }
+                if (!stop.stop_requested()) fail(captureFault(r));
+            } catch (...) { fail(Fault::DeviceLost); }
         });
     }
     bool primed() {
@@ -89,7 +132,7 @@ struct Interval {
         for(auto& v:video) v.arm(origin,offset);
         auto r=audioInput.start(in.selection.mic?&in.mic:nullptr,
                                 in.selection.mix?&in.mix:nullptr,{origin,offset});
-        need(r==audio::Status::ok,r==audio::Status::permission?Fault::Permission:Fault::DeviceLost);
+        need(r==audio::Status::ok,captureFault(r));
         need(now()<origin,Fault::Overload);
     }
     void check() const { if(auto f=failed.load(); f!=Fault::None) throw f; }
@@ -99,7 +142,7 @@ struct Interval {
             return pcm[t==audio::Track::mix].add(i,p,channels);
         };
         auto r=audioInput.poll(sink,stop);
-        need(r==audio::Status::ok,r==audio::Status::overflow?Fault::Overload:Fault::DeviceLost);
+        need(r==audio::Status::ok,captureFault(r));
     }
     // Wait for the endpoint packet spanning the fixed stop instant. Never pass
     // samples from a later packet to the writer or fabricate missing coverage.

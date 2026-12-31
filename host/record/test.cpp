@@ -4,6 +4,33 @@
 
 using namespace bloom::record;
 
+void captureFaultGuards() {
+    using D=bloom::display::Result;
+    using C=bloom::camera::Result;
+    using A=bloom::audio::Status;
+    for (auto r : {D::resolution,D::color,D::unsupported})
+        assert(captureFault(r)==Fault::Unsupported);
+    assert(captureFault(C::unsupported)==Fault::Unsupported);
+    assert(captureFault(A::unsupported)==Fault::Unsupported);
+    assert(captureFault(D::permission)==Fault::Permission);
+    assert(captureFault(C::permission)==Fault::Permission);
+    assert(captureFault(A::permission)==Fault::Permission);
+    assert(captureFault(A::ok)==Fault::None);
+    assert(captureFault(A::overflow)==Fault::Overload);
+    assert(captureFault(D::overload)==Fault::Overload);
+    assert(captureFault(C::overload)==Fault::Overload);
+    assert(captureFault(A::discontinuity)==Fault::DeviceLost);
+    assert(captureFault(D::closed)==Fault::DeviceLost);
+    assert(captureFault(C::lost)==Fault::DeviceLost);
+    Input in{};
+    Interval src(in,0);
+    src.check();
+    src.fail(Fault::Permission);
+    src.fail(Fault::DeviceLost);
+    try { src.check(); assert(false); }
+    catch (Fault f) { assert(f==Fault::Permission); }
+}
+
 void commandGuards() {
     using bloom::live::Command;
     Input in{};
@@ -184,6 +211,7 @@ int wmain(int argc,wchar_t** argv) {
         assert(argc==2);
         winrt::init_apartment();
         winrt::check_hresult(MFStartup(MF_VERSION));
+        captureFaultGuards();
         commandGuards();
         sessionGuards();
         exercise(std::filesystem::path(argv[1])/"F1.bloom");
