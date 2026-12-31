@@ -143,6 +143,9 @@ int main() {
     assert(key(T_MARK,'Z') && peer.v.draft.zooms.size()==1);
     assert(key(T_MARK,'Y') && peer.v.draft.zooms.empty());
     auto before = peer.sent.size();
+    set(T_IN,get(T_OUT).c_str()); click(T_APPLY);
+    assert(GetFocus()==control(T_IN) && peer.sent.size()==before);
+    click(T_RESET);
     set(T_OUT,L"1"); click(T_APPLY);
     assert(GetFocus()==control(T_OUT));
     assert(peer.sent.size()==before && get(T_STATUS).starts_with(L"Trim start"));

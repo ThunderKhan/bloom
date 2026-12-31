@@ -341,11 +341,13 @@ class Panel {
             });
         };
         d.in = field(T_IN, time);
-        d.out = field(T_OUT, [&](int id) {
-            auto end = readTime(id);
-            check(d.in < end && end <= view.sealed, L"Trim start must precede end within the recording.");
-            return end;
-        });
+        d.out = field(T_OUT, time);
+        if (d.in >= d.out || d.out > view.sealed) {
+            int id = d.in >= view.sealed || d.out == view.draft.out ? T_IN : T_OUT;
+            SetFocus(item(id));
+            send(id, EM_SETSEL, 0, -1);
+            throw L"Trim start must precede end within the recording.";
+        }
         d.motion = IsDlgButtonChecked(win, T_MOTION) == BST_CHECKED;
         auto coords = [&](auto& c) {
             c.x = number(T_X, 0, 1, L"Enter a horizontal position between 0 and 1.");
