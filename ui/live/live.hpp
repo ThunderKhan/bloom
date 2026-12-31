@@ -1,6 +1,7 @@
 #pragma once
 #include <windows.h>
 #include <shellapi.h>
+#include "../start/paint.hpp"
 #include <cstdint>
 #include <string>
 
@@ -32,7 +33,7 @@ struct Request {
 // normalized mark position, queues the command and returns without blocking.
 using Submit = bool (*)(void*, Request) noexcept;
 inline constexpr wchar_t keys[] = L"1234PZS";
-inline constexpr const wchar_t* layouts[] = {L"Screen", L"Bubble", L"Presenter", L"Split"};
+inline constexpr const wchar_t* layouts[] = {L"Screen", L"Camera bubble", L"Presenter", L"Side by side"};
 inline constexpr UINT trayMessage = WM_APP + 11;
 inline constexpr int first = 101;
 
@@ -57,20 +58,62 @@ struct Routes {
         return hot[4] && (!take.screen || (hot[0] && hot[5])) &&
                (!take.camera || hot[2]) && (!(take.screen && take.camera) || (hot[1] && hot[3]));
     }
-    std::wstring help() const {
-        std::wstring line = tray ? L"Right-click tray icon for controls. Double-click to stop." : L"Tray unavailable.";
+    std::wstring unavailableKeys() const {
+        std::wstring line;
         bool any = false;
         for (int i = 0; i < 7; ++i) {
             if (!hot[i]) {
-                if (!any) line += L"  Unavailable Ctrl+Alt:";
-                line += L" ";
+                if (!any) line += L"Unavailable Ctrl+Alt:";
+                line += any ? L", " : L" ";
                 line += keys[i];
                 any = true;
             }
         }
         return line;
     }
+    std::wstring help() const {
+        std::wstring line = tray ? L"Right-click Bloom in the system tray for controls. Double-click to stop." : L"Tray unavailable.";
+        auto missing=unavailableKeys();
+        if (!missing.empty()) line+=L"\r\n"+missing;
+        return line;
+    }
 };
+
+// Bloom's six petals at notification-area size. Premultiplied BGRA keeps
+// the silhouette legible on either taskbar theme without a white tile.
+inline HICON flowerIcon(UINT dpi) {
+    int n = GetSystemMetricsForDpi(SM_CXSMICON, dpi);
+    if (n < 8 || n > 128) return nullptr;
+    BITMAPINFO info{};
+    info.bmiHeader = {sizeof(BITMAPINFOHEADER), n, -n, 1, 32, BI_RGB};
+    void* bits{};
+    HBITMAP color = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!color) return nullptr;
+    constexpr POINT centers[] = {{0,-29},{25,-14},{25,14},{0,29},{-25,14},{-25,-14}};
+    for (int y=0; y<n; ++y) for (int x=0; x<n; ++x) {
+        DWORD a=0, r=0, g=0, b=0;
+        for (int i=0; i<16; ++i) {
+            auto u = ((x*4+i%4+.5)*25/n)-50;
+            auto v = ((y*4+i/4+.5)*25/n)-50;
+            bool inside = false;
+            for (auto p : centers)
+                if ((u-p.x)*(u-p.x)+(v-p.y)*(v-p.y) <= 400) inside = true;
+            if (!inside && u*u+v*v>225) continue;
+            bool center = u*u+v*v<=225;
+            a+=255; r+=center?255:227; g+=center?255:50; b+=center?255:101;
+        }
+        static_cast<DWORD*>(bits)[y*n+x] = ((a/16)<<24)|((r/16)<<16)|((g/16)<<8)|(b/16);
+    }
+    BYTE empty[128*16]{};
+    HBITMAP mask = CreateBitmap(n,n,1,1,empty);
+    ICONINFO icon{TRUE,0,0,mask,color};
+    HICON handle = mask ? CreateIconIndirect(&icon) : nullptr;
+    if (mask) DeleteObject(mask);
+    DeleteObject(color);
+    return handle;
+}
+
+enum class StopGuard { Available, Stopping, Failed };
 
 struct Tray {
     void* context{};
@@ -88,18 +131,22 @@ struct Tray {
 };
 
 class Strip {
+    start::Canvas canvas;
+    bool themed{};
     HWND window{}, buttons[7]{}, status{}, badges{}, timer{}, help{}, preview{};
-    HFONT font{};
+    HFONT font{}, heading{}, clockFont{};
+    HICON flower{};
     NOTIFYICONDATAW icon{};
     Tray tray;
     Routes routes{};
     Snapshot s{};
     Submit submit;
     void* context;
-    bool active{}, rejected{}, confirming{};
+    bool active{}, rejected{}, confirming{}, reliesOnTray{};
     Command sent{};
     bool awaitingEarlierReply{};
     std::wstring last;
+    int64_t displayedSecond{-1};
 
     bool enabled(int i) const {
         if (!active || sent == Command::Stop || s.pending == Command::Stop) return false;
@@ -133,8 +180,14 @@ class Strip {
         const wchar_t* labels[] = {layouts[0], layouts[1], layouts[2], layouts[3],
             s.state == State::Paused ? L"Resume" : L"Pause", L"Mark focus", L"\u25a0 Stop"};
         for (int i = 0; i < 7; ++i) {
+            std::wstring name = labels[i];
+            if (routes.hot[i]) {
+                name += L"\tCtrl+Alt+";
+                name += keys[i];
+            }
             UINT flags = MF_STRING | (enabled(i) ? MF_ENABLED : MF_GRAYED);
-            if (!AppendMenuW(menu, flags, first+i, labels[i])) {
+            if (i == static_cast<int>(s.scene)) flags |= MF_CHECKED;
+            if (!AppendMenuW(menu, flags, first+i, name.c_str())) {
                 DestroyMenu(menu);
                 return;
             }
@@ -158,39 +211,49 @@ class Strip {
         if (s.camera) tracks += !paused && s.scene == Scene::Screen ?
             L"Camera still recording   " : L"Camera   ";
         if (s.mic) tracks += L"Mic   ";
-        if (s.mix) tracks += L"Playback";
+        if (s.mix) tracks += L"Computer audio";
         std::wstring line = paused ? L"Paused" : L"Recording";
-        line += L"  /  ";
+        line += L"   \u00b7   ";
         line += layouts[static_cast<int>(s.scene)];
-        if (confirming) line += L"   Stop to finish, Esc to keep recording";
-        else if (rejected) line += L"   Request refused. Try again.";
+        if (confirming) line += L"   Stop to finish or Esc to go back";
+        else if (rejected) line += L"   Action refused. Try again.";
         else if (s.fault != Fault::None) {
-            constexpr const wchar_t* reasons[] = {L"", L"Invalid state", L"Permission", L"Unsupported",
-                L"Device lost", L"Disk low", L"Busy", L"Invalid project", L"Stale", L"Overload", L"Encode"};
+            constexpr const wchar_t* reasons[] = {L"", L"Action unavailable", L"Access denied", L"Unsupported input",
+                L"Device disconnected", L"Disk almost full", L"Busy", L"Invalid project", L"Outdated request", L"Overloaded", L"Encoding failed"};
             line += L"   ";
             line += reasons[static_cast<int>(s.fault)];
-            line += L". Stop. Saved " + clockText(s.sealedUs);
+            line += L". Stop now. Saved through " + clockText(s.sealedUs);
         } else if (sent != Command::None || s.pending != Command::None)
-            line += sent == Command::Stop || s.pending == Command::Stop ? L"   Stopping..." : L"   Working...";
+            line += sent == Command::Stop || s.pending == Command::Stop ? L"   Stopping\u2026" : L"   Working\u2026";
 
-        SetWindowTextW(timer, clockText(s.elapsedUs).c_str());
+        updateClock(s.elapsedUs);
         SetWindowTextW(badges, tracks.c_str());
-        SetWindowTextW(help, routes.help().c_str());
-        SetWindowTextW(buttons[4], paused ? L"Resume  P" : L"Pause  P");
+
+
         for (int i = 0; i < 7; ++i) {
             if (!enabled(i) && GetFocus() == buttons[i]) SetFocus(buttons[6]);
             EnableWindow(buttons[i], enabled(i));
+            if(themed && i<4) InvalidateRect(buttons[i],nullptr,FALSE);
+            std::wstring name = i < 4 ? layouts[i] : i == 4 ? (paused ? L"Resume" : L"Pause") :
+                                i == 5 ? L"Mark focus" : L"\u25a0 Stop";
+            if (routes.hot[i]) { name += L"   "; name += keys[i]; }
+            wchar_t current[64]{};
+            GetWindowTextW(buttons[i], current, 64);
+            if (name != current) SetWindowTextW(buttons[i],name.c_str());
         }
         if (line + tracks != last) {
             last = line + tracks;
+            // Leave room for the recovery action and verified time on a second line.
+            SendMessageW(status,WM_SETFONT,WPARAM(s.fault==Fault::None ? heading : font),FALSE);
             SetWindowTextW(status, line.c_str());
             NotifyWinEvent(EVENT_SYSTEM_ALERT, status, OBJID_CLIENT, CHILDID_SELF);
         }
         if (routes.tray) {
-            auto tip = line + L"\n" + tracks + L"\nRight-click for controls";
+            auto tip = L"Bloom  " + line + L"\n" + tracks + L"\nRight-click for controls";
             wcsncpy_s(icon.szTip, tip.c_str(), _TRUNCATE);
             if (!tray.notify(tray.context, NIM_MODIFY, &icon)) routes.tray = false;
         }
+        SetWindowTextW(help, routes.help().c_str());
     }
 
     static INT_PTR CALLBACK dialog(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
@@ -199,7 +262,26 @@ class Strip {
             return TRUE;
         }
         auto self = reinterpret_cast<Strip*>(GetWindowLongPtrW(w, DWLP_USER));
-        if (!self || !self->active) return FALSE;
+        if (!self) return FALSE;
+        if (self->themed) {
+            if(msg==WM_CTLCOLORDLG) return INT_PTR(GetStockObject(WHITE_BRUSH));
+            if(msg==WM_CTLCOLORSTATIC) {
+                auto dc=reinterpret_cast<HDC>(wp);
+                int id=GetDlgCtrlID(HWND(lp));
+                SetTextColor(dc,id==10 && self->s.fault!=Fault::None ? ui::error :
+                    id==14 ? ui::secondary : ui::ink);
+                SetBkColor(dc,RGB(255,255,255));
+                return INT_PTR(GetStockObject(WHITE_BRUSH));
+            }
+            if(msg==WM_DRAWITEM && wp>=first && wp<first+7) {
+                int i=int(wp)-first;
+                bool chosen=i<4 && self->active && int(self->s.scene)==i;
+                start::paintAction(self->canvas,*reinterpret_cast<DRAWITEMSTRUCT*>(lp),i==6,chosen?100:0,
+                    chosen ? start::ActionMark::ActiveLayout : start::ActionMark::None);
+                return TRUE;
+            }
+        }
+        if(!self->active) return FALSE;
         if (msg == WM_HOTKEY && wp >= first && wp < first + 7) {
             if (self->routes.hot[wp-first]) self->act(static_cast<int>(wp-first));
         } else if (msg == trayMessage && wp == 1 && self->routes.tray) {
@@ -223,6 +305,14 @@ public:
     Strip& operator=(const Strip&) = delete;
     ~Strip() { close(); }
 
+    // Clock ticks do not acknowledge commands or re-announce the status.
+    bool updateClock(int64_t elapsedUs) {
+        if (!active || displayedSecond==elapsedUs/1000000) return false;
+        if (!SetWindowTextW(timer,clockText(elapsedUs).c_str())) return false;
+        displayedSecond=elapsedUs/1000000;
+        return true;
+    }
+
     HWND handle() const { return window; }
     HWND previewHost() const { return active && routes.excluded ? preview : nullptr; }
     Routes availability() const { return routes; }
@@ -238,34 +328,36 @@ public:
         window = CreateDialogIndirectParamW(GetModuleHandleW(nullptr), &t.dlg, nullptr,
                                             dialog, reinterpret_cast<LPARAM>(this));
         if (!window) return false;
-        SetWindowTextW(window, L"Bloom   /   Shortcuts: Ctrl+Alt + indicated key");
+        SetWindowTextW(window, L"Bloom   /   Shortcuts use Ctrl+Alt and the key shown");
+        HIGHCONTRASTW hc{sizeof(hc)};
+        themed=SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(hc),&hc,0) && !(hc.dwFlags&HCF_HIGHCONTRASTON);
         UINT dpi = GetDpiForWindow(window);
         auto px = [dpi](int x) { return MulDiv(x, dpi, 96); };
-        RECT r{0, 0, px(528), px(208)};
+        RECT r{0, 0, px(568), px(252)};
         AdjustWindowRectExForDpi(&r, t.dlg.style, FALSE, t.dlg.dwExtendedStyle, dpi);
         SetWindowPos(window, nullptr, 0, 0, r.right-r.left, r.bottom-r.top,
                      SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOZORDER);
-        font = CreateFontW(-px(14),0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,0,0,L"Segoe UI");
+        font = ui::face(window,ui::bodySize);
+        heading = ui::face(window,ui::sectionSize,FW_SEMIBOLD);
+        clockFont = ui::face(window,20,FW_BOLD,L"Consolas");
         auto add = [&](int id, const wchar_t* name, int x, int y, int width, int height) {
             bool button = id >= first && id < first + 7;
             auto h = CreateWindowExW(0, button ? L"BUTTON" : L"STATIC", name,
-                WS_CHILD | WS_VISIBLE | (button ? WS_TABSTOP | BS_PUSHBUTTON : SS_NOPREFIX),
+                WS_CHILD | WS_VISIBLE | (button ? WS_TABSTOP | (themed?BS_OWNERDRAW:BS_PUSHBUTTON) : (SS_NOPREFIX | (id==11 ? SS_RIGHT : 0))),
                 px(x), px(y), px(width), px(height), window, reinterpret_cast<HMENU>(INT_PTR(id)),
                 GetModuleHandleW(nullptr), nullptr);
-            SendMessageW(h, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
+            SendMessageW(h, WM_SETFONT, reinterpret_cast<WPARAM>(id==11 && clockFont ? clockFont : id==10 ? heading : font), FALSE);
             return h;
         };
-        status = add(10,L"",8,8,400,40);
-        timer = add(11,L"",408,8,112,24);
-        badges = add(12,L"",8,48,400,24);
-        preview = add(13,L"",424,32,96,54);
-        help = add(14,L"",8,168,512,40);
-        if (!status || !badges || !timer || !help || !preview || !font) { close(); return false; }
-        constexpr const wchar_t* names[] = {L"Screen  1",L"Bubble  2",L"Presenter  3",L"Split  4",
-                                            L"Pause  P",L"Mark focus  Z",L"\u25a0  Stop  S"};
+        status = add(10,L"",16,12,408,44);
+        timer = add(11,L"",432,11,120,26);
+        badges = add(12,L"",16,56,424,44);
+        preview = add(13,L"",456,40,96,54);
+        help = add(14,L"",16,204,536,40);
+        if (!status || !badges || !timer || !help || !preview || !font || !heading) { close(); return false; }
         for (int i = 0; i < 7; ++i) {
-            buttons[i] = i < 4 ? add(first+i,names[i],8+i*130,88,122,32) :
-                                 add(first+i,names[i],8+(i-4)*172,128,164,32);
+            buttons[i] = i < 4 ? add(first+i,L"",16+i*136,104,128,40) :
+                                 add(first+i,L"",16+(i-4)*181,152,174,40);
             if (!buttons[i]) { close(); return false; }
             routes.hot[i] = RegisterHotKey(window, first+i, MOD_CONTROL|MOD_ALT|MOD_NOREPEAT, keys[i]) != 0;
         }
@@ -274,8 +366,9 @@ public:
         icon.uID = 1;
         icon.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         icon.uCallbackMessage = trayMessage;
-        icon.hIcon = LoadIconW(nullptr, MAKEINTRESOURCEW(32512));
-        wcscpy_s(icon.szTip, L"Bloom - preparing");
+        flower = flowerIcon(dpi);
+        icon.hIcon = flower ? flower : LoadIconW(nullptr, MAKEINTRESOURCEW(32512));
+        wcscpy_s(icon.szTip, L"Bloom   /   Preparing to record");
         routes.tray = tray.notify(tray.context, NIM_ADD, &icon) != 0;
         DWORD affinity{};
         routes.excluded = exclusionVerified && SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE)
@@ -288,10 +381,21 @@ public:
             (initial.state != State::Recording && initial.state != State::Paused)) return false;
         s = initial;
         active = true;
+        reliesOnTray=testedTray && !(testedKey && routes.hot[6]);
         refresh();
         if (!routes.readyFor(initial, testedKey, testedTray)) { close(); return false; }
         if (routes.excluded) ShowWindow(window, SW_SHOWNOACTIVATE);
         return true;
+    }
+
+    // Probe even when no command changes the tray tooltip (including pause).
+    // A registered shortcut that the user never tested is not a fallback.
+    StopGuard checkStopRoute() {
+        if (!active || !reliesOnTray || !enabled(6)) return StopGuard::Available;
+        if (routes.tray && tray.notify(tray.context,NIM_MODIFY,&icon)) return StopGuard::Available;
+        routes.tray=false;
+        act(6);
+        return sent==Command::Stop ? StopGuard::Stopping : StopGuard::Failed;
     }
 
     // Supply ordered acknowledgements. Return false for stale or closed sessions.
@@ -319,6 +423,7 @@ public:
 
     void close() {
         active = false;
+        displayedSecond=-1;
         if (window) {
             for (int i = 0; i < 7; ++i) if (routes.hot[i]) UnregisterHotKey(window, first+i);
             if (icon.hWnd) tray.notify(tray.context, NIM_DELETE, &icon);
@@ -326,6 +431,12 @@ public:
             window = nullptr;
         }
         if (font) DeleteObject(font);
+        if (heading) DeleteObject(heading);
+        if (clockFont) DeleteObject(clockFont);
+        clockFont=nullptr;
+        if (flower) DestroyIcon(flower);
+        heading = nullptr;
+        flower = nullptr;
         font = nullptr;
         routes = {};
         icon = {};

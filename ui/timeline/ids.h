@@ -24,3 +24,10 @@
 #define T_START 1523
 #define T_END 1524
 #define T_MOTION 1525
+#define T_GAIN_LABEL 1526
+#define T_LEVEL_LABEL 1527
+#define T_SIZE_HINT 1528
+#define T_SIZE_LABEL 1529
+#define T_PLAY_LABEL 1530
+#define T_MARK_LABEL 1531
+#define T_TRACK_LABEL 1532

@@ -1,0 +1,16 @@
+namespace bloom_focus
+
+// The host passes display-local physical pixels, already converted from logical coordinates.
+@export("record_point")
+pub fn record_point(manual: i64, clicks: i64, visible: i64, x: i64, y: i64,
+    width: i64, height: i64, time: i64, mut out: [f64]) -> i64 {
+    if out.len() != 2 { return 0 }
+    let d = Display { left_px: 0, top_px: 0, width_px: width, height_px: height, dpi: 96 }
+    let g = Gate { active: true, screen_visible: visible != 0, opted_in: clicks != 0 }
+    let value = if manual != 0 { mark(g,d,1,time,x.to_f64(),y.to_f64()) }
+        else { click(g,d,1,time,x,y) }
+    let .Some(c) = value else { return 0 }
+    out[0] = c.x
+    out[1] = c.y
+    1
+}

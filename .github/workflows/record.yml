@@ -1,0 +1,49 @@
+name: Recorder integration
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  record:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check recorder prerequisites and output protection
+        shell: pwsh
+        run: |
+          $trial = Join-Path $env:RUNNER_TEMP 'BloomTrial'
+          & ./host/record/windows.ps1 -CheckOnly -OutputDirectory $trial
+          if (Test-Path -LiteralPath $trial) { throw 'Preflight created output' }
+          try {
+            & ./host/record/windows.ps1 -CheckOnly -OutputDirectory $env:RUNNER_TEMP
+            throw 'Accepted existing output'
+          } catch {
+            if ($_.Exception.Message -notlike 'Choose a new output folder*') { throw }
+          }
+      - name: Report missing tools together in an isolated step
+        shell: pwsh
+        run: |
+          $env:PATH = $env:RUNNER_TEMP
+          $env:ProgramFiles = $env:RUNNER_TEMP
+          ${env:ProgramFiles(x86)} = $env:RUNNER_TEMP
+          try {
+            & ./host/record/windows.ps1 -CheckOnly
+            throw 'Accepted missing tools'
+          } catch {
+            foreach ($tool in 'LLVM 20.1.8','Python 3','Visual Studio x64','Windows SDK 10.0.26100.0') {
+              if (!$_.Exception.Message.Contains($tool)) { throw }
+            }
+          }
+      - run: pwsh -NoProfile -File host/record/windows.ps1 -OutputDirectory "$env:RUNNER_TEMP\BloomTrial"
+      - name: Keep the tested Windows recorder for the attended trial
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Bloom-Windows-x64-trial
+          path: |
+            ${{ runner.temp }}/BloomTrial/BloomRecord.exe
+            ${{ runner.temp }}/BloomTrial/record_*.dll
+            ${{ runner.temp }}/BloomTrial/tween-LICENSE.txt
+          if-no-files-found: error
+          retention-days: 7

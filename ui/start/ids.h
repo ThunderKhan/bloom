@@ -21,3 +21,16 @@
 #define MIX_LEVEL 120
 #define HEADING 121
 #define SUMMARY 122
+
+#define BRAND_MARK 123
+#define LOCAL_HINT 124
+#define SCREEN_TITLE 125
+#define SCREEN_HINT 126
+#define INPUT_TITLE 127
+#define AUDIO_HINT 128
+#define OPTIONS_TITLE 129
+#define DISPLAY_LABEL 130
+
+#define VIEW_LABEL 131
+#define MIC_BAR 132
+#define MIX_BAR 133

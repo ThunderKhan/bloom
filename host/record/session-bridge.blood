@@ -1,0 +1,52 @@
+namespace bloom_session
+
+// Only the owner of this take may advance the state. All cross-thread requests
+// are tied to that take and checked before dispatch.
+@export("record_command")
+pub fn record_command(mut v: [i64], op: i64, arg: i64) -> i64 {
+    if v.len() != 16 || op < 1 || op > 16 { return 0 }
+    let sources = Sources { display: v[7].to_u64(), camera: v[8].to_u64(),
+        mic: v[9].to_u64(), mix: v[10].to_u64(), clicks: v[11] != 0 }
+    let s = Session {}
+    s.token = Token { id: v[0].to_u64(), generation: v[1].to_u64() }
+    s.state = if v[2] == 1 { .Arming } else if v[2] == 2 { .Recording } else if v[2] == 3 { .Paused } else if v[2] == 4 { .Finalizing } else if v[2] == 5 { .Review } else { .Idle }
+    s.pending = if v[3] == 1 { .Countdown } else if v[3] == 2 { .Starting } else if v[3] == 3 { .Pausing } else if v[3] == 4 { .Resuming } else if v[3] == 5 { .Stopping } else { .Ready }
+    s.scene = if v[4] == 1 { .Bubble } else if v[4] == 2 { .Camera } else if v[4] == 3 { .Split } else { .Screen }
+    s.fault = if v[13] == 1 { .InvalidState } else if v[13] == 2 { .Permission } else if v[13] == 3 { .Unsupported } else if v[13] == 4 { .DeviceLost } else if v[13] == 5 { .DiskLow } else if v[13] == 6 { .Busy } else if v[13] == 7 { .InvalidProject } else if v[13] == 8 { .Stale } else if v[13] == 9 { .Overload } else if v[13] == 10 { .Encode } else { .Clear }
+    s.elapsed_us = v[5]
+    s.sealed_us = v[6]
+    s.selected = sources
+    if v[12] != 0 { s.active = sources }
+    s.dropped = v[14].to_u64()
+    s.revision = v[15].to_u64()
+    let scene: Scene = if arg == 1 { .Bubble } else if arg == 2 { .Camera } else if arg == 3 { .Split } else { .Screen }
+    let reason: Fault = if arg == 1 { .InvalidState } else if arg == 2 { .Permission } else if arg == 3 { .Unsupported } else if arg == 4 { .DeviceLost } else if arg == 5 { .DiskLow } else if arg == 6 { .Busy } else if arg == 7 { .InvalidProject } else if arg == 8 { .Stale } else if arg == 9 { .Overload } else if arg == 10 { .Encode } else { .Clear }
+    let token = s.token
+    let cmd: Command = if op == 1 { .Configure(sources,scene,true) }
+        else if op == 2 { .Start } else if op == 3 { .Begin }
+        else if op == 4 { .Started(sources) } else if op == 5 { .Tick(arg) }
+        else if op == 6 { .SceneChange(scene) } else if op == 7 { .Mark }
+        else if op == 8 { .Pause } else if op == 9 { .Quiesced }
+        else if op == 10 { .Resume } else if op == 11 { .Stop }
+        else if op == 12 { .Sealed(arg) } else if op == 13 { .Lost(reason) }
+        else if op == 14 { .Cancel } else if op == 15 { .Dropped } else { .Lock }
+    let reply = s.send(token,cmd)
+    if reply is .Refused(_) { return 0 }
+    v[0] = s.token.id.to_i64()
+    v[1] = s.token.generation.to_i64()
+    v[2] = if s.state == .Arming { 1 } else if s.state == .Recording { 2 } else if s.state == .Paused { 3 } else if s.state == .Finalizing { 4 } else if s.state == .Review { 5 } else { 0 }
+    v[3] = if s.pending == .Countdown { 1 } else if s.pending == .Starting { 2 } else if s.pending == .Pausing { 3 } else if s.pending == .Resuming { 4 } else if s.pending == .Stopping { 5 } else { 0 }
+    v[4] = if s.scene == .Bubble { 1 } else if s.scene == .Camera { 2 } else if s.scene == .Split { 3 } else { 0 }
+    v[13] = if s.fault == .InvalidState { 1 } else if s.fault == .Permission { 2 } else if s.fault == .Unsupported { 3 } else if s.fault == .DeviceLost { 4 } else if s.fault == .DiskLow { 5 } else if s.fault == .Busy { 6 } else if s.fault == .InvalidProject { 7 } else if s.fault == .Stale { 8 } else if s.fault == .Overload { 9 } else if s.fault == .Encode { 10 } else { 0 }
+    v[5] = s.elapsed_us
+    v[6] = s.sealed_us
+    v[7] = s.selected.display.to_i64()
+    v[8] = s.selected.camera.to_i64()
+    v[9] = s.selected.mic.to_i64()
+    v[10] = s.selected.mix.to_i64()
+    v[11] = if s.selected.clicks { 1 } else { 0 }
+    v[12] = if s.active.display != 0 { 1 } else { 0 }
+    v[14] = s.dropped.to_i64()
+    v[15] = s.revision.to_i64()
+    1
+}

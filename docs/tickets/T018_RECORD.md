@@ -4,9 +4,9 @@
 | --- | --- |
 | ID | T018 |
 | Type / priority | Integration / P0 |
-| Status | DRAFT |
-| Owner / reviewer | Unassigned / Unassigned |
-| Branch / worktree | ticket/T018 / ../bloom-T018 (planned) |
+| Status | BLOCKED |
+| Owner / reviewer | Recorder builder / Independent reviewer |
+| Branch / worktree | ticket/T018 / GitHub branch |
 | Parallel wave | D |
 | Prerequisites | Independent PASS and integration of [T003](T003_CLOCK.md), [T004](T004_SESSION.md), [T005](T005_DISPLAY.md), [T006](T006_CAMERA.md), [T007](T007_AUDIO.md), [T008](T008_GROUPS.md), [T010](T010_START.md), [T011](T011_LIVE.md), [T012](T012_FOCUS.md) |
 | Requirement | [FR-018](../REQUIREMENTS.md) |
@@ -39,8 +39,7 @@ Both outcomes demonstrated, applicable regression checks or proof artifacts atta
 
 ## Handoff and independent review
 
-- Baseline, candidate commit and changed paths — pending
-- Commands, inputs, expected and observed results — pending
-- Reviewer and verdict (PASS / FAIL / INCONCLUSIVE) — pending
-- Risks, blockers and next action — pending assignment
-- Integrated revision and evidence link — pending
+- Baseline c2e9e89, code candidate 86f7560, [draft #26](https://github.com/ThunderKhan/bloom/pull/26).
+- [Windows synthetic run](https://github.com/ThunderKhan/bloom/actions/runs/52682430004) passed. See the [trial guide](../../host/record/README.md) for reproduction and expected outputs.
+- Follow-up 6004aff protects the next due frame using the existing repeat slot. Independent simulation passed 32,400 selections at 20 and 42 ms lag across resume offsets and group boundaries. All 36 sustained 90 ms cases triggered overload. This is scheduling evidence only.
+- Overall verdict INCONCLUSIVE pending attended timing, six-minute take, loss tests and independent acceptance. No integration yet.

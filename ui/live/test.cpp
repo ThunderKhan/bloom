@@ -20,9 +20,12 @@ struct Queue {
 struct TestTray {
     int selected = -1;
     int openings{};
-    bool enabled[7]{};
+    bool enabled[7]{}, checked[4]{};
+    Routes routes{};
     std::wstring pauseLabel;
-    static BOOL notify(void*, DWORD, NOTIFYICONDATAW* data) {
+    bool failModify{};
+    static BOOL notify(void* context, DWORD event, NOTIFYICONDATAW* data) {
+        if(event==NIM_MODIFY && static_cast<TestTray*>(context)->failModify) return FALSE;
         assert(data->uCallbackMessage == trayMessage && data->uID == 1);
         return TRUE;
     }
@@ -37,8 +40,17 @@ struct TestTray {
             tray.enabled[i] = !(GetMenuState(menu,id,MF_BYCOMMAND) & (MF_DISABLED|MF_GRAYED));
             wchar_t label[32]{};
             assert(GetMenuStringW(menu,id,label,32,MF_BYCOMMAND));
-            if (i == 4) tray.pauseLabel = label;
-            if (i < 4) assert(std::wstring(label) == layouts[i]);
+            std::wstring text=label;
+            auto split=text.find(L'\t');
+            if (tray.routes.hot[i]) {
+                assert(split!=std::wstring::npos);
+                assert(text.substr(split)==std::wstring(L"\tCtrl+Alt+")+keys[i]);
+            } else assert(split==std::wstring::npos);
+            if (i == 4) tray.pauseLabel = text.substr(0,split);
+            if (i < 4) {
+                tray.checked[i]=(GetMenuState(menu,id,MF_BYCOMMAND)&MF_CHECKED)!=0;
+                assert(text.substr(0,split)==layouts[i]);
+            }
         }
         return tray.selected < 0 || !tray.enabled[tray.selected] ? 0 : first+tray.selected;
     }
@@ -59,6 +71,9 @@ int main() {
     Strip strip(Queue::send, &q, {&tray, TestTray::notify, TestTray::choose});
     assert(strip.prepare(false));
     auto routes = strip.availability();
+    tray.routes=routes;
+    assert(routes.unavailableKeys().starts_with(L"Unavailable Ctrl+Alt: 1"));
+    assert(routes.unavailableKeys().find(L"Double-click")==std::wstring::npos);
     assert(!routes.hot[0] && !routes.hot[4] && routes.hot[6] && routes.tray);
     Snapshot s{42,3,State::Recording,Scene::Bubble,true,true,true,false,3000000,2000000};
     assert(!strip.begin(s,false,false));
@@ -79,6 +94,28 @@ int main() {
     assert(!IsWindowVisible(w) && !strip.previewHost());
     assert(read(14).find(L"Unavailable Ctrl+Alt: 1") != std::wstring::npos);
     assert(read(11) == L"00:00:03");
+    {
+        HWND timer=GetDlgItem(w,11);
+        RECT bounds{};
+        GetClientRect(timer,&bounds);
+        HDC dc=GetDC(timer);
+        auto old=SelectObject(dc,reinterpret_cast<HFONT>(SendMessageW(timer,WM_GETFONT,0,0)));
+        SIZE narrow{}, wide{};
+        assert(GetTextExtentPoint32W(dc,L"11:11:11",8,&narrow));
+        assert(GetTextExtentPoint32W(dc,L"88:88:88",8,&wide));
+        assert(narrow.cx==wide.cx && wide.cx<=bounds.right && wide.cy<=bounds.bottom);
+        SelectObject(dc,old);
+        ReleaseDC(timer,dc);
+    }
+    assert(!strip.updateClock(3999999));
+    assert(strip.updateClock(4000000) && read(11)==L"00:00:04");
+    assert(read(first)==L"Screen" && read(first+4)==L"Pause");
+    assert(read(first+6).ends_with(L" S"));
+    for(int i=0;i<7;++i) {
+        RECT r{};
+        GetWindowRect(GetDlgItem(w,first+i),&r);
+        assert(r.bottom-r.top >= MulDiv(40,GetDpiForWindow(w),96));
+    }
     SendMessageW(w,WM_HOTKEY,first,0);
     SendMessageW(w,WM_HOTKEY,first+4,0);
     choose(-1);
@@ -86,6 +123,7 @@ int main() {
     assert(q.count == 0);
     for (int i = 0; i < 4; ++i) {
         choose(i);
+        for(int n=0;n<4;n++) assert(tray.checked[n]==(n==int(s.scene)));
         assert(q.last.command == Command::Scene && static_cast<int>(q.last.scene) == i);
         assert(q.last.id == 42 && q.last.generation == 3);
         auto stale = s;
@@ -171,6 +209,11 @@ int main() {
     SendMessageW(w,trayMessage,1,WM_LBUTTONDBLCLK);
     assert(q.count == count+1 && q.last.command == Command::Stop);
     s.fault = Fault::None;
+    tray.failModify=true;
+    assert(strip.acknowledge(s));
+    assert(strip.checkStopRoute()==StopGuard::Available);
+    assert(!strip.availability().tray && read(14).starts_with(L"Tray unavailable."));
+    assert(read(14).find(L"Double-click")==std::wstring::npos);
     s.state = State::Finalizing;
     assert(strip.acknowledge(s));
     assert(!strip.handle() && !strip.acknowledge(s));
@@ -179,5 +222,22 @@ int main() {
     assert(UnregisterHotKey(nullptr,71));
     assert(UnregisterHotKey(nullptr,73));
     strip.close();
+    for (auto state : {State::Recording,State::Paused}) {
+        for (bool accept : {true,false}) {
+            Queue sink;
+            sink.accept=accept;
+            TestTray shell;
+            Strip guard(Queue::send,&sink,{&shell,TestTray::notify,TestTray::choose});
+            assert(guard.prepare(false));
+            Snapshot take{42,3,state,Scene::Bubble,true,true,true,false,3000000,2000000};
+            assert(guard.begin(take,false,true));
+            assert(guard.checkStopRoute()==StopGuard::Available && !sink.count);
+            shell.failModify=true;
+            assert(guard.checkStopRoute()==(accept ? StopGuard::Stopping : StopGuard::Failed));
+            if (accept) guard.checkStopRoute();
+            assert(sink.count==1 && sink.last.command==Command::Stop);
+            guard.close();
+        }
+    }
     puts("Live controls: conflict, hidden strip, ordered replies and cleanup passed");
 }
