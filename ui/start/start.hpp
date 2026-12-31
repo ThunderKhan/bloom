@@ -143,7 +143,8 @@ class Panel {
     unsigned testSeconds{};
     Preferences preferred;
     bool lockedMotion, finished{}, cancelling{}, modal{};
-    int fullHeight{}, offset{}, left{};
+    int fullWidth{}, fullHeight{}, offset{}, left{};
+    bool sizing{};
     static constexpr uint64_t reserve = 512ULL << 20;
     static constexpr int delays[] = {0, 3, 5};
 
@@ -580,6 +581,32 @@ class Panel {
         if (r.top < 4) scroll(offset + r.top - 4);
         else if (r.bottom > client.bottom - 4) scroll(offset + r.bottom - client.bottom + 4);
     }
+    void fitViewport() {
+        if (sizing || !fullWidth || IsIconic(window)) return;
+        sizing=true; // Changing scrollbar visibility can send WM_SIZE synchronously.
+        RECT client{};
+        GetClientRect(window,&client);
+        const auto style=GetWindowLongW(window,GWL_STYLE);
+        const auto dpi=GetDpiForWindow(window);
+        const int barWidth=GetSystemMetricsForDpi(SM_CXVSCROLL,dpi);
+        const int barHeight=GetSystemMetricsForDpi(SM_CYHSCROLL,dpi);
+        // Start with the space available without bars. Otherwise two visible
+        // bars can keep each other alive even after all content fits.
+        int width=client.right+((style&WS_VSCROLL) ? barWidth : 0);
+        int height=client.bottom+((style&WS_HSCROLL) ? barHeight : 0);
+        bool vertical=fullHeight>height;
+        bool horizontal=fullWidth>width-(vertical ? barWidth : 0);
+        vertical=fullHeight>height-(horizontal ? barHeight : 0);
+        auto fit=[&](int axis,int extent,int page,int pos) {
+            SCROLLINFO info{sizeof(info),SIF_RANGE|SIF_PAGE,0,extent-1,UINT((std::max)(1,page))};
+            SetScrollInfo(window,axis,&info,TRUE);
+            scroll(pos,axis);
+        };
+        fit(SB_HORZ,fullWidth,width-(vertical ? barWidth : 0),left);
+        fit(SB_VERT,fullHeight,height-(horizontal ? barHeight : 0),offset);
+        sizing=false;
+        ensureFocus();
+    }
     void init() {
         RECT r{}, client{};
         GetWindowRect(window, &r);
@@ -588,17 +615,12 @@ class Panel {
         MONITORINFO monitor{sizeof(monitor)};
         GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor);
         auto work = monitor.rcWork;
-        auto fullWidth = client.right;
+        fullWidth = client.right;
         auto width = (std::min)(r.right-r.left, work.right-work.left);
         auto height = (std::min)(r.bottom-r.top, work.bottom-work.top);
         SetWindowPos(window, nullptr, work.left+(work.right-work.left-width)/2,
                      work.top+(work.bottom-work.top-height)/2, width, height, SWP_NOZORDER);
-        GetClientRect(window, &client);
-        SCROLLINFO horizontal{sizeof(horizontal), SIF_RANGE | SIF_PAGE, 0, fullWidth - 1, UINT(client.right)};
-        SetScrollInfo(window, SB_HORZ, &horizontal, TRUE);
-        GetClientRect(window, &client);
-        SCROLLINFO info{sizeof(info), SIF_RANGE | SIF_PAGE, 0, fullHeight - 1, UINT(client.bottom)};
-        SetScrollInfo(window, SB_VERT, &info, TRUE);
+        fitViewport();
         HIGHCONTRASTW hc{sizeof(hc)};
         contrast = SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0) &&
                    (hc.dwFlags & HCF_HIGHCONTRASTON);
@@ -657,14 +679,27 @@ class Panel {
         }
         if (!self) return FALSE;
         switch (msg) {
-        case WM_COMMAND: self->command(LOWORD(wp), HIWORD(wp)); return TRUE;
+        case WM_SIZE:
+            if (wp!=SIZE_MINIMIZED) self->fitViewport();
+            return FALSE;
+        case WM_COMMAND: {
+            HWND before=GetFocus();
+            self->command(LOWORD(wp), HIWORD(wp));
+            if (self->window && GetFocus()!=before) self->ensureFocus();
+            return TRUE;
+        }
         case WM_CLOSE: self->command(IDCANCEL, 0); return TRUE;
         case WM_TIMER:
             if (wp==2) { if(self->animationTimer) self->hover(); return TRUE; }
             if (!self->session && !self->modal) self->meters();
             return TRUE;
         case WM_MOUSEWHEEL:
-            self->scroll(self->offset - GET_WHEEL_DELTA_WPARAM(wp));
+            if (GET_KEYSTATE_WPARAM(wp)&MK_SHIFT)
+                self->scroll(self->left - GET_WHEEL_DELTA_WPARAM(wp),SB_HORZ);
+            else self->scroll(self->offset - GET_WHEEL_DELTA_WPARAM(wp));
+            return TRUE;
+        case WM_MOUSEHWHEEL:
+            self->scroll(self->left + GET_WHEEL_DELTA_WPARAM(wp),SB_HORZ);
             return TRUE;
         case WM_HSCROLL:
         case WM_VSCROLL: {
@@ -673,6 +708,9 @@ class Panel {
             SCROLLINFO info{sizeof(info), SIF_ALL};
             GetScrollInfo(w, axis, &info);
             switch (LOWORD(wp)) {
+            case SB_TOP: self->scroll(0,axis); break;
+            case SB_BOTTOM: self->scroll(info.nMax,axis); break;
+            case SB_THUMBPOSITION:
             case SB_THUMBTRACK: self->scroll(info.nTrackPos,axis); break;
             case SB_LINEUP: self->scroll(current - 32,axis); break;
             case SB_LINEDOWN: self->scroll(current + 32,axis); break;

@@ -78,7 +78,20 @@ void checkEdges(HWND owner) {
     DeleteDC(dc); ReleaseDC(owner,screen);
 }
 
-#include <fstream>
+static void checkPalette() {
+    auto onWhite=[](COLORREF color) {
+        auto linear=[](double byte) {
+            double v=byte/255.;
+            return v<=.04045 ? v/12.92 : std::pow((v+.055)/1.055,2.4);
+        };
+        double y=.2126*linear(GetRValue(color))+.7152*linear(GetGValue(color))+.0722*linear(GetBValue(color));
+        return 1.05/(y+.05);
+    };
+    using namespace bloom::ui;
+    for(auto color : {ink,secondary,error,accent}) assert(onWhite(color)>=4.5);
+    for(auto color : {focus,border}) assert(onWhite(color)>=3.);
+}
+
 static void shot(HWND w,const char* path="panel.bmp"){ RECT bounds{}; GetClientRect(w,&bounds);
     RedrawWindow(w,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN|RDW_UPDATENOW);
     HDC dc=GetDC(w), mem=CreateCompatibleDC(dc);
@@ -97,6 +110,7 @@ static void shot(HWND w,const char* path="panel.bmp"){ RECT bounds{}; GetClientR
     out.close(); DeleteDC(mem); DeleteObject(bm); ReleaseDC(w,dc);
 }
 int main() {
+    checkPalette();
     DWORD pixels[64*64]{};
     smoothCorners(pixels,64,64,10);
     assert(pixels[0]==0xffffff && pixels[32]==0 && pixels[63*64+63]==pixels[0]);
@@ -113,6 +127,35 @@ int main() {
     assert(!fade.moving() && !fade.value);
     fade.advance(100,235,true);
     assert(fade.value==100 && !fade.moving());
+    // Changing the motion preference mid-transition must settle immediately.
+    fade.advance(0,240,false);
+    fade.advance(0,280,false);
+    assert(fade.moving() && fade.value>0 && fade.value<100);
+    fade.advance(0,280,true);
+    assert(!fade.moving() && fade.value==0);
+    // Very short reversals return in proportion to the remaining distance.
+    Transition brief;
+    brief.advance(100,0,false);
+    brief.advance(100,16,false);
+    const int turned=brief.value;
+    brief.advance(0,16,false);
+    assert(turned>0 && turned<50 && brief.value==turned);
+    brief.advance(0,91,false);
+    assert(brief.value==0 && !brief.moving());
+    for(int delay=0;delay<=150;++delay) {
+        Transition interrupted;
+        interrupted.advance(100,0,false);
+        interrupted.advance(100,delay,false);
+        int prev=interrupted.value;
+        interrupted.advance(0,delay,false);
+        assert(interrupted.value==prev);
+        for(int t=1;t<=150;++t) {
+            interrupted.advance(0,delay+t,false);
+            assert(interrupted.value>=0 && interrupted.value<=prev);
+            prev=interrupted.value;
+        }
+        assert(!interrupted.moving() && !prev);
+    }
     Fake host;
     Panel panel(host, "", false);
     HWND w = panel.create();
@@ -166,28 +209,82 @@ int main() {
         HWND control=GetDlgItem(w,id);
         assert((GetWindowLongW(control,GWL_STYLE)&3)==CBS_DROPDOWNLIST);
     }
+    auto visible = [&](int id) { return IsWindowVisible(GetDlgItem(w,id))!=FALSE; };
+    assert(!visible(MIC_BAR) && !visible(MIX_BAR) && visible(MIC_LEVEL) && visible(MIX_LEVEL));
+    assert(label(RECORD_TAKE)==L"Test and record");
     assert(!recordable());
-    assert(label(PICK)==L"Choose screen");
+    assert(label(PICK)==L"Choose screen" && label(STATUS_TEXT).find(L"optional")!=wstring::npos);
     RECT bounds{}, actions{};
     GetClientRect(w,&bounds);
     GetWindowRect(GetDlgItem(w,RECORD_TAKE),&actions);
     MapWindowPoints(nullptr,w,reinterpret_cast<POINT*>(&actions),2);
     if (!(GetWindowLongW(w,GWL_STYLE)&WS_HSCROLL)) assert(actions.right<=bounds.right);
     if (!(GetWindowLongW(w,GWL_STYLE)&WS_VSCROLL)) assert(actions.bottom<=bounds.bottom);
+    // Exercise a constrained work area independently of the runner display.
+    RECT original{};
+    GetWindowRect(w,&original);
+    auto resize=[&](int divisor) {
+        assert(SetWindowPos(w,nullptr,0,0,(original.right-original.left)/divisor,
+                            (original.bottom-original.top)/divisor,SWP_NOMOVE|SWP_NOZORDER));
+    };
+    ShowWindow(GetDlgItem(w,OPEN_PROJECT),SW_HIDE);
     choose();
+    click(MIC); click(CONSENT);
+    SetFocus(GetDlgItem(w,RECORD_TAKE));
+    SetWindowPos(w,nullptr,0,0,original.right-original.left,490,SWP_NOMOVE|SWP_NOZORDER);
+    Sleep(210); SendMessageW(w,WM_TIMER,2,0);
+    shot(w);
+    resize(1);
+    shot(w,"count.bmp");
+    return 0;
+    resize(2);
+    for (int axis : {SB_HORZ,SB_VERT}) {
+        SCROLLINFO info{sizeof(info),SIF_ALL};
+        assert(GetScrollInfo(w,axis,&info));
+        RECT small{};
+        GetClientRect(w,&small);
+        assert(info.nPage==UINT(axis==SB_VERT ? small.bottom : small.right));
+        assert(info.nPage<UINT(info.nMax+1));
+    }
+    SendMessageW(w,WM_HSCROLL,SB_LEFT,0);
+    SendMessageW(w,WM_MOUSEHWHEEL,MAKEWPARAM(0,WHEEL_DELTA),0);
+    assert(GetScrollPos(w,SB_HORZ)>0);
+    SendMessageW(w,WM_MOUSEWHEEL,MAKEWPARAM(MK_SHIFT,WHEEL_DELTA),0);
+    assert(GetScrollPos(w,SB_HORZ)==0);
+    SendMessageW(w,WM_VSCROLL,SB_BOTTOM,0);
+    assert(GetScrollPos(w,SB_VERT)>0);
+    choose();
+    RECT camera{}, small{};
+    GetClientRect(w,&small);
+    GetWindowRect(GetDlgItem(w,CAMERA),&camera);
+    MapWindowPoints(nullptr,w,reinterpret_cast<POINT*>(&camera),2);
+    assert(camera.top>=0 && camera.bottom<=small.bottom);
+    resize(1);
+    GetClientRect(w,&small);
+    assert(EqualRect(&bounds,&small));
+    RECT restored{};
+    GetWindowRect(GetDlgItem(w,RECORD_TAKE),&restored);
+    MapWindowPoints(nullptr,w,reinterpret_cast<POINT*>(&restored),2);
+    if (!(GetWindowLongW(w,GWL_STYLE)&(WS_HSCROLL|WS_VSCROLL)))
+        assert(EqualRect(&actions,&restored));
+    assert(label(PICK)==L"Change screen");
     assert(label(STATUS_TEXT).find(L"confirm") != wstring::npos);
     assert(!IsWindowVisible(GetDlgItem(w,DISPLAY)) && IsWindowVisible(GetDlgItem(w,SUMMARY)));
     assert(GetFocus() == GetDlgItem(w, CAMERA));
     for (int i = 0; i < 8; ++i) key(VK_TAB);
-    ShowWindow(GetDlgItem(w,OPEN_PROJECT),SW_HIDE);
-    click(MIC); click(CONSENT); click(RECORD_TAKE); panel.stopTest(L"Press Ctrl+Alt+S.",26); shot(w); panel.stopTest(L"Double-click the Bloom tray icon.",12); shot(w,"count.bmp"); return 0;
+    space(CONSENT);
     key(VK_TAB);
     key(VK_TAB);
     space(RECORD_TAKE);
     auto& s = host.last;
     assert(host.actions == "PCB" && s.display == 42 && s.folder == 17);
     assert(!s.camera && !s.mic && !s.mix && !s.clicks && s.options.seconds == 3);
+    panel.stopTest(L"Press Ctrl+Alt+S.",30);
+    assert(label(STATUS_TEXT).find(L"Ctrl+Alt+S")!=wstring::npos);
+    panel.stopTest(L"Double-click the Bloom tray icon.",12);
+    assert(label(STATUS_TEXT).find(L"tray icon")!=wstring::npos);
     panel.update({1, 2, Phase::arming, 2});
+    panel.stopTest(L"Stale test",1);
     assert(label(STATUS_TEXT).find(L"2 seconds") != wstring::npos);
     panel.update({1, 1, Phase::idle});
     panel.update({2, 3, Phase::idle});
@@ -205,6 +302,14 @@ int main() {
     assert(!recordable());
     host.mismatch = false;
     choose();
+    select(w,DELAY,0);
+    click(CONSENT);
+    assert(recordable() && label(STATUS_TEXT).find(L"as soon as")!=wstring::npos);
+    select(w,DELAY,1);
+    assert(!recordable() && !IsDlgButtonChecked(w,CONSENT));
+    click(CONSENT);
+    assert(recordable() && label(STATUS_TEXT).find(L"countdown")!=wstring::npos);
+    SetFocus(GetDlgItem(w,CAMERA));
     space(CAMERA);
     UpdateWindow(GetDlgItem(w, PREVIEW));
     assert(host.frames && host.previews == 1);
@@ -215,6 +320,7 @@ int main() {
     assert(!host.previews && !recordable() && IsDlgButtonChecked(w, MIC));
     click(FOLDER);
     assert(label(MIC) == L"Mic unavailable");
+    assert(!visible(MIC_BAR) && !visible(MIC_LEVEL));
     assert(label(STATUS_TEXT).find(L"Uncheck") != wstring::npos);
     click(MIX);
     assert(IsDlgButtonChecked(w, MIC) && IsDlgButtonChecked(w, MIX));
@@ -244,6 +350,7 @@ int main() {
     click(MIC);
     click(MIX);
     click(CLICKS);
+    assert(visible(MIC_BAR) && visible(MIX_BAR) && visible(MIC_LEVEL) && visible(MIX_LEVEL));
     assert(label(MIC_LEVEL)==L"63%" && label(MIX_LEVEL)==L"63%");
     for (int scene : {1,3}) {
         select(w,LAYOUT,scene);
@@ -258,10 +365,24 @@ int main() {
     assert(host.starts == 2 && !host.previews && s.camera && s.mic && s.mix && s.clicks);
     assert(s.groupBudget() == 10554000 && s.options.reduced);
     panel.update({2, 1, Phase::arming, 3});
+    assert(!visible(MIC_BAR) && !visible(MIX_BAR));
     for (int id : {CAMERA, MIC, MIX, CLICKS, CONSENT})
         assert(IsDlgButtonChecked(w, id) && !IsWindowEnabled(GetDlgItem(w, id)));
     assert(s.scene == Scene::presenter && SendDlgItemMessageW(w, LAYOUT, CB_GETCURSEL, 0, 0) == 2);
     assert(label(SUMMARY) == L"Display 2  /  Camera  /  Microphone  /  Computer audio  /  Click positions");
+    {
+        HWND field=GetDlgItem(w,SUMMARY);
+        HDC dc=GetDC(field);
+        auto old=SelectObject(dc,reinterpret_cast<HFONT>(SendMessageW(field,WM_GETFONT,0,0)));
+        RECT r{};
+        SIZE size{};
+        GetClientRect(field,&r);
+        auto text=label(SUMMARY);
+        assert(GetTextExtentPoint32W(dc,text.c_str(),int(text.size()),&size));
+        assert(size.cx<=r.right && size.cy<=r.bottom);
+        SelectObject(dc,old);
+        ReleaseDC(field,dc);
+    }
     panel.update({2, 2, Phase::idle, 0, L"Permission denied"});
     assert(label(STATUS_TEXT) == L"Permission denied");
     assert(!IsWindowVisible(GetDlgItem(w,SUMMARY)) && IsWindowVisible(GetDlgItem(w,SCREEN_TITLE)));
