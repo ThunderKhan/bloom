@@ -27,3 +27,4 @@
 #define T_GAIN_LABEL 1526
 #define T_LEVEL_LABEL 1527
 #define T_SIZE_HINT 1528
+#define T_SIZE_LABEL 1529

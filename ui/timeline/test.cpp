@@ -81,6 +81,7 @@ int main() {
     assert(name(control(T_SAVE)) == L"Save");
     assert(name(control(T_X)).find(L"Center X") != wstring::npos);
     assert(get(T_MARK) == L"Camera bubble   0 to 2 s");
+    assert(GetWindowLongW(control(T_SIZE),GWL_STYLE)&WS_VISIBLE);
     assert(peer.at == 1000000 && get(T_CLOCK) == L"1 s" && get(T_OUT) == L"5");
     SendMessageW(win, WM_HSCROLL, TB_LINEDOWN, LPARAM(control(T_RULER)));
     assert(peer.at == 1033333 && get(T_CLOCK) == L"1.033333 s");
@@ -120,6 +121,8 @@ int main() {
     assert(peer.sent.back() == drag);
     assert(key(T_SAVE,'S') && peer.disk == drag.draft && peer.v.revision == 2);
     choose(T_MARK,2);
+    for (int id : {T_SIZE_LABEL,T_SIZE,T_SIZE_HINT})
+        assert(!(GetWindowLongW(control(id),GWL_STYLE)&WS_VISIBLE));
     assert(peer.at == 3000000 && get(T_MARK) == L"Manual zoom   3 to 4.4 s");
     assert(key(T_MARK,VK_DELETE,false) && peer.v.draft.zooms.empty());
     assert(key(T_MARK,'Z') && peer.v.draft.zooms.size()==1);
