@@ -279,6 +279,19 @@ int main() {
         assert(IsDlgButtonChecked(w, id) && !IsWindowEnabled(GetDlgItem(w, id)));
     assert(s.scene == Scene::presenter && SendDlgItemMessageW(w, LAYOUT, CB_GETCURSEL, 0, 0) == 2);
     assert(label(SUMMARY) == L"Display 2  /  Camera  /  Microphone  /  Computer audio  /  Click positions");
+    {
+        HWND field=GetDlgItem(w,SUMMARY);
+        HDC dc=GetDC(field);
+        auto old=SelectObject(dc,reinterpret_cast<HFONT>(SendMessageW(field,WM_GETFONT,0,0)));
+        RECT r{};
+        SIZE size{};
+        GetClientRect(field,&r);
+        auto text=label(SUMMARY);
+        assert(GetTextExtentPoint32W(dc,text.c_str(),int(text.size()),&size));
+        assert(size.cx<=r.right && size.cy<=r.bottom);
+        SelectObject(dc,old);
+        ReleaseDC(field,dc);
+    }
     panel.update({2, 2, Phase::idle, 0, L"Permission denied"});
     assert(label(STATUS_TEXT) == L"Permission denied");
     assert(!IsWindowVisible(GetDlgItem(w,SUMMARY)) && IsWindowVisible(GetDlgItem(w,SCREEN_TITLE)));

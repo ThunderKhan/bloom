@@ -394,6 +394,21 @@ class Panel {
         if (take.mic) summary += L"  /  Microphone";
         if (take.mix) summary += L"  /  Computer audio";
         if (take.clicks) summary += L"  /  Click positions";
+        // Keep every requested source visible, including optional click logging.
+        if (body && section && take.display) {
+            HWND field=item(SUMMARY);
+            RECT bounds{};
+            GetClientRect(field,&bounds);
+            if (HDC dc=GetDC(field)) {
+                auto old=SelectObject(dc,section);
+                SIZE extent{};
+                bool fits=GetTextExtentPoint32W(dc,summary.c_str(),int(summary.size()),&extent)
+                    && extent.cx<=bounds.right;
+                SelectObject(dc,old);
+                ReleaseDC(field,dc);
+                SendMessageW(field,WM_SETFONT,WPARAM(fits ? section : body),FALSE);
+            }
+        }
         SetDlgItemTextW(window, SUMMARY, summary.c_str());
         meters();
     }
