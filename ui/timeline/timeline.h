@@ -528,6 +528,7 @@ public:
             for(int id:{T_MARK,T_LAYOUT,T_TRACK}) {
                 auto& face=faces[i++];
                 face.canvas=&canvas;
+                if(id==T_LAYOUT) face.emptyLabel=L"Not applicable";
                 SetWindowSubclass(item(id),bloom::start::ChoiceFace::proc,2,reinterpret_cast<DWORD_PTR>(&face));
                 send(id,CB_SETITEMHEIGHT,WPARAM(-1),MulDiv(28,GetDpiForWindow(win),96));
             }

@@ -17,7 +17,7 @@ BEGIN
     LTEXT "", SUMMARY, 18, 36, 322, 13, SS_ENDELLIPSIS
     CONTROL "Layout preview", PREVIEW, "Static", SS_OWNERDRAW, 18, 70, 224, 112
     LTEXT "Layout preview", VIEW_LABEL, 18, 185, 224, 13
-    LTEXT "Video and audio", INPUT_TITLE, 260, 69, 190, 13
+    LTEXT "Recording sources", INPUT_TITLE, 260, 69, 190, 13
     AUTOCHECKBOX "Camera", CAMERA, 254, 84, 196, 20
     AUTOCHECKBOX "Microphone", MIC, 254, 104, 110, 20
     CONTROL "", MIC_BAR, "Static", SS_OWNERDRAW, 364, 110, 52, 8
@@ -25,8 +25,8 @@ BEGIN
     AUTOCHECKBOX "Computer audio", MIX, 254, 124, 110, 20
     CONTROL "", MIX_BAR, "Static", SS_OWNERDRAW, 364, 130, 52, 8
     RTEXT "Off", MIX_LEVEL, 418, 128, 32, 12
-    LTEXT "Includes every app on this output", AUDIO_HINT, 276, 144, 174, 12
-    AUTOCHECKBOX "Save click positions for zoom effects", CLICKS, 254, 161, 196, 20
+    LTEXT "All apps using this audio output", AUDIO_HINT, 276, 144, 174, 12
+    AUTOCHECKBOX "Save click positions for zooms", CLICKS, 254, 161, 196, 20
     LTEXT "Layout", OPTIONS_TITLE, 18, 205, 36, 12
     COMBOBOX LAYOUT, 56, 201, 102, 108, CBS_DROPDOWNLIST | WS_TABSTOP
     LTEXT "Countdown", -1, 176, 205, 55, 13
@@ -35,7 +35,7 @@ BEGIN
     PUSHBUTTON "Change folder", FOLDER, 350, 229, 100, 21
     LTEXT "", DESTINATION, 18, 228, 322, 12, SS_PATHELLIPSIS | SS_NOPREFIX
     LTEXT "", SPACE_LEFT, 18, 241, 322, 12
-    AUTOCHECKBOX "I confirm the sources and folder. Hidden sources still record.", CONSENT, 12, 254, 438, 20
+    AUTOCHECKBOX "I confirm these sources and folder. Hidden sources will still be recorded.", CONSENT, 12, 254, 438, 20
     LTEXT "", STATUS_TEXT, 18, 279, 226, 23
     PUSHBUTTON "Open project...", OPEN_PROJECT, 260, 182, 90, 17
     DEFPUSHBUTTON "Test and record", RECORD_TAKE, 340, 276, 110, 22

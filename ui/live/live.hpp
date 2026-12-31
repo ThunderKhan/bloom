@@ -138,6 +138,7 @@ class Strip {
     Command sent{};
     bool awaitingEarlierReply{};
     std::wstring last;
+    int64_t displayedSecond{-1};
 
     bool enabled(int i) const {
         if (!active || sent == Command::Stop || s.pending == Command::Stop) return false;
@@ -217,9 +218,9 @@ class Strip {
         } else if (sent != Command::None || s.pending != Command::None)
             line += sent == Command::Stop || s.pending == Command::Stop ? L"   Stopping\u2026" : L"   Working\u2026";
 
-        SetWindowTextW(timer, clockText(s.elapsedUs).c_str());
+        updateClock(s.elapsedUs);
         SetWindowTextW(badges, tracks.c_str());
-        SetWindowTextW(help, routes.help().c_str());
+
 
         for (int i = 0; i < 7; ++i) {
             if (!enabled(i) && GetFocus() == buttons[i]) SetFocus(buttons[6]);
@@ -242,6 +243,7 @@ class Strip {
             wcsncpy_s(icon.szTip, tip.c_str(), _TRUNCATE);
             if (!tray.notify(tray.context, NIM_MODIFY, &icon)) routes.tray = false;
         }
+        SetWindowTextW(help, routes.help().c_str());
     }
 
     static INT_PTR CALLBACK dialog(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
@@ -289,6 +291,14 @@ public:
     Strip(const Strip&) = delete;
     Strip& operator=(const Strip&) = delete;
     ~Strip() { close(); }
+
+    // Clock ticks do not acknowledge commands or re-announce the status.
+    bool updateClock(int64_t elapsedUs) {
+        if (!active || displayedSecond==elapsedUs/1000000) return false;
+        if (!SetWindowTextW(timer,clockText(elapsedUs).c_str())) return false;
+        displayedSecond=elapsedUs/1000000;
+        return true;
+    }
 
     HWND handle() const { return window; }
     HWND previewHost() const { return active && routes.excluded ? preview : nullptr; }
@@ -388,6 +398,7 @@ public:
 
     void close() {
         active = false;
+        displayedSecond=-1;
         if (window) {
             for (int i = 0; i < 7; ++i) if (routes.hot[i]) UnregisterHotKey(window, first+i);
             if (icon.hWnd) tray.notify(tray.context, NIM_DELETE, &icon);

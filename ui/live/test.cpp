@@ -23,7 +23,9 @@ struct TestTray {
     bool enabled[7]{}, checked[4]{};
     Routes routes{};
     std::wstring pauseLabel;
-    static BOOL notify(void*, DWORD, NOTIFYICONDATAW* data) {
+    bool failModify{};
+    static BOOL notify(void* context, DWORD event, NOTIFYICONDATAW* data) {
+        if(event==NIM_MODIFY && static_cast<TestTray*>(context)->failModify) return FALSE;
         assert(data->uCallbackMessage == trayMessage && data->uID == 1);
         return TRUE;
     }
@@ -90,6 +92,8 @@ int main() {
     assert(!IsWindowVisible(w) && !strip.previewHost());
     assert(read(14).find(L"Unavailable Ctrl+Alt: 1") != std::wstring::npos);
     assert(read(11) == L"00:00:03");
+    assert(!strip.updateClock(3999999));
+    assert(strip.updateClock(4000000) && read(11)==L"00:00:04");
     assert(read(first)==L"Screen" && read(first+4)==L"Pause");
     assert(read(first+6).ends_with(L" S"));
     for(int i=0;i<7;++i) {
@@ -190,6 +194,10 @@ int main() {
     SendMessageW(w,trayMessage,1,WM_LBUTTONDBLCLK);
     assert(q.count == count+1 && q.last.command == Command::Stop);
     s.fault = Fault::None;
+    tray.failModify=true;
+    assert(strip.acknowledge(s));
+    assert(!strip.availability().tray && read(14).starts_with(L"Tray unavailable."));
+    assert(read(14).find(L"Double-click")==std::wstring::npos);
     s.state = State::Finalizing;
     assert(strip.acknowledge(s));
     assert(!strip.handle() && !strip.acknowledge(s));

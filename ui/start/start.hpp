@@ -171,8 +171,8 @@ class Panel {
             status(choices.empty() ? L"Choose a screen to begin." :
                 index(DISPLAY)<0 ? L"Select the matching display number." : L"Confirm the display number to continue.");
         else if (!enough()) status(L"Change folder to save on another drive.");
-        else if (!checked(CONSENT)) status(L"Check the box above to confirm your choices.");
-        else status(take.options.seconds ? L"Test Stop first. Recording follows the countdown." :
+        else if (!checked(CONSENT)) status(L"Please confirm the sources and folder.");
+        else status(take.options.seconds ? L"Test Stop to begin the countdown." :
                     L"Recording starts as soon as you test Stop.");
     }
     void meters() {
@@ -353,8 +353,8 @@ class Panel {
         SetDlgItemTextW(window,CONFIRM,L"Confirm screen");
         SetDlgItemTextW(window,VIEW_LABEL,session ? L"Preview paused while you test Stop" :
             denied(CAMERA) ? L"Camera unavailable" :
-            !take.camera ? take.display ? L"Layout only. Screen capture has not started." : L"Your screen layout will appear here." :
-            take.scene==Scene::screen ? L"Screen layout. Camera records separately." :
+            !take.camera ? take.display ? L"Layout only. Screen capture has not started." : L"Choose a screen to see its layout." :
+            take.scene==Scene::screen ? L"Your camera records separately from the screen." :
             take.scene==Scene::presenter ? L"Camera preview for presenter mode" :
             L"Layout preview with your camera");
         InvalidateRect(item(PREVIEW),nullptr,FALSE);
@@ -582,6 +582,7 @@ class Panel {
             for(int id:{DISPLAY,LAYOUT,DELAY}) {
                 auto& face=faces[i++];
                 face.canvas=&canvas;
+                if(id==DISPLAY) face.emptyLabel=L"Select screen";
                 SetWindowSubclass(item(id),ChoiceFace::proc,2,reinterpret_cast<DWORD_PTR>(&face));
                 SendMessageW(item(id),CB_SETITEMHEIGHT,WPARAM(-1),MulDiv(30,GetDpiForWindow(window),96));
             }
@@ -590,7 +591,7 @@ class Panel {
         for (auto label : {L"Off", L"3 seconds", L"5 seconds"}) add(DELAY, label);
         select(DELAY, take.options.seconds == 5 ? 2 : take.options.seconds == 0 ? 0 : 1);
         check(MOTION, take.options.reduced);
-        reset(L"Choose a screen before recording.");
+        reset(L"Choose the screen you want to record.");
         SetTimer(window, 1, 100, nullptr);
     }
     static INT_PTR CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {

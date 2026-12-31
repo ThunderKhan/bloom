@@ -119,7 +119,7 @@ class App final : public Setup {
         // Avoid synthetic acknowledgements while a real request is awaiting a reply.
         if (running && strip.handle() && now()>=refreshAt) {
             refreshAt=now()+250000;
-            SetDlgItemTextW(strip.handle(),11,live::clockText(job->elapsed).c_str());
+            strip.updateClock(job->elapsed);
         }
     }
 public:

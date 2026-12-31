@@ -117,6 +117,7 @@ struct CheckRow {
 // Only the closed face uses Bloom's palette.
 struct ChoiceFace {
     Canvas* canvas{};
+    const wchar_t* emptyLabel=L"";
     bool hot{};
     static LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PTR ref) {
         auto& self=*reinterpret_cast<ChoiceFace*>(ref);
@@ -144,7 +145,7 @@ struct ChoiceFace {
         int saved=SaveDC(dc);
         bool open=SendMessageW(w,CB_GETDROPPEDSTATE,0,0)!=0;
         bool enabled=IsWindowEnabled(w), focused=GetFocus()==w || open;
-        auto stroke=focused?RGB(181,25,72):hot&&enabled?RGB(125,114,123):RGB(205,201,207);
+        auto stroke=focused?RGB(181,25,72):hot&&enabled?RGB(92,78,94):enabled?RGB(141,136,150):RGB(205,201,207);
         auto text=enabled?RGB(36,31,47):RGB(102,97,108);
         float u=GetDpiForWindow(w)/96.f;
         if(!canvas->paint(dc,r,[&](Canvas& c){
@@ -164,7 +165,7 @@ struct ChoiceFace {
         SetTextColor(dc,text); SetBkMode(dc,TRANSPARENT);
         SelectObject(dc,reinterpret_cast<HFONT>(SendMessageW(w,WM_GETFONT,0,0)));
         r.left+=int(11*u); r.right-=int(29*u);
-        DrawTextW(dc,*label?label:L"Select screen",-1,&r,DT_SINGLELINE|DT_VCENTER|DT_END_ELLIPSIS|DT_NOPREFIX);
+        DrawTextW(dc,*label?label:emptyLabel,-1,&r,DT_SINGLELINE|DT_VCENTER|DT_END_ELLIPSIS|DT_NOPREFIX);
         RestoreDC(dc,saved);
     }
 };

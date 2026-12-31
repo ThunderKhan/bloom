@@ -95,6 +95,12 @@ int main() {
     assert(!fade.moving() && !fade.value);
     fade.advance(100,235,true);
     assert(fade.value==100 && !fade.moving());
+    // Changing the motion preference mid-transition must settle immediately.
+    fade.advance(0,240,false);
+    fade.advance(0,280,false);
+    assert(fade.moving() && fade.value>0 && fade.value<100);
+    fade.advance(0,280,true);
+    assert(!fade.moving() && fade.value==0);
     Fake host;
     Panel panel(host, "", false);
     HWND w = panel.create();
@@ -148,6 +154,7 @@ int main() {
         HWND control=GetDlgItem(w,id);
         assert((GetWindowLongW(control,GWL_STYLE)&3)==CBS_DROPDOWNLIST);
     }
+    assert(label(RECORD_TAKE)==L"Test and record");
     assert(!recordable());
     assert(label(STATUS_TEXT).find(L"Choose") != wstring::npos);
     RECT bounds{}, actions{};
@@ -186,6 +193,14 @@ int main() {
     assert(!recordable());
     host.mismatch = false;
     choose();
+    select(w,DELAY,0);
+    click(CONSENT);
+    assert(recordable() && label(STATUS_TEXT).find(L"as soon as")!=wstring::npos);
+    select(w,DELAY,1);
+    assert(!recordable() && !IsDlgButtonChecked(w,CONSENT));
+    click(CONSENT);
+    assert(recordable() && label(STATUS_TEXT).find(L"countdown")!=wstring::npos);
+    SetFocus(GetDlgItem(w,CAMERA));
     space(CAMERA);
     UpdateWindow(GetDlgItem(w, PREVIEW));
     assert(host.frames && host.previews == 1);
