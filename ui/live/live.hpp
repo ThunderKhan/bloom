@@ -264,7 +264,8 @@ class Strip {
             if(msg==WM_DRAWITEM && wp>=first && wp<first+7) {
                 int i=int(wp)-first;
                 bool chosen=i<4 && self->active && int(self->s.scene)==i;
-                start::paintAction(self->canvas,*reinterpret_cast<DRAWITEMSTRUCT*>(lp),i==6,chosen?100:0);
+                start::paintAction(self->canvas,*reinterpret_cast<DRAWITEMSTRUCT*>(lp),i==6,chosen?100:0,
+                    chosen ? start::ActionMark::ActiveLayout : start::ActionMark::None);
                 return TRUE;
             }
         }

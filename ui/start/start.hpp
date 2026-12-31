@@ -232,7 +232,7 @@ class Panel {
         SetBkMode(dc,TRANSPARENT);
         SetTextColor(dc,RGB(255,251,252));
         SelectObject(dc,section);
-        auto title=selected ? L"Display "+to_wstring(selected->number) : wstring(L"No screen selected");
+        auto title=selected ? L"Display "+to_wstring(selected->number) : wstring(choices.empty() ? L"Layout preview" : L"Confirm your screen");
         RECT label=area;
         OffsetRect(&label,0,compact?0:int(10*u));
         DrawTextW(dc,title.c_str(),-1,&label,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
@@ -349,11 +349,13 @@ class Panel {
         ShowWindow(item(SCREEN_TITLE),!matching && !take.display?SW_SHOWNA:SW_HIDE);
         ShowWindow(item(SCREEN_HINT),matching?SW_HIDE:SW_SHOWNA);
         ShowWindow(item(SUMMARY),take.display?SW_SHOWNA:SW_HIDE);
-        SetDlgItemTextW(window,PICK,take.display?L"Change screen":L"Choose screen");
+        SetDlgItemTextW(window,PICK,matching ? L"Pick again" : take.display ? L"Change screen" : L"Choose screen");
         SetDlgItemTextW(window,CONFIRM,L"Confirm screen");
+        InvalidateRect(item(PICK),nullptr,FALSE);
+        InvalidateRect(item(CONFIRM),nullptr,FALSE);
         SetDlgItemTextW(window,VIEW_LABEL,session ? L"Preview paused while you test Stop" :
             denied(CAMERA) ? L"Camera unavailable" :
-            !take.camera ? take.display ? L"Layout only. Screen capture has not started." : L"Choose a screen to see its layout." :
+            !take.camera ? L"Layout only. Screen capture has not started." :
             take.scene==Scene::screen ? L"Your camera records separately from the screen." :
             take.scene==Scene::presenter ? L"Camera preview for presenter mode" :
             L"Layout preview with your camera");
@@ -591,7 +593,7 @@ class Panel {
         for (auto label : {L"Off", L"3 seconds", L"5 seconds"}) add(DELAY, label);
         select(DELAY, take.options.seconds == 5 ? 2 : take.options.seconds == 0 ? 0 : 1);
         check(MOTION, take.options.reduced);
-        reset(L"Choose the screen you want to record.");
+        reset(L"Camera and audio are optional.");
         SetTimer(window, 1, 100, nullptr);
     }
     static INT_PTR CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
@@ -655,7 +657,12 @@ class Panel {
             }
             if (data.CtlType==ODT_BUTTON) {
                 for(int i=0;i<6;++i) if (wp==WPARAM(actions[i])) {
-                    paintAction(self->canvas,data, wp==RECORD_TAKE,self->heat[i].value,wp==PICK,wp==FOLDER,wp==RECORD_TAKE); return TRUE;
+                    const auto primary = self->take.display ? RECORD_TAKE :
+                        self->choices.empty() ? PICK : CONFIRM;
+                    paintAction(self->canvas,data,wp==WPARAM(primary),self->heat[i].value,
+                                wp==PICK ? ActionMark::Screen : wp==FOLDER ? ActionMark::Folder :
+                                wp==RECORD_TAKE ? ActionMark::Record : ActionMark::None);
+                    return TRUE;
                 }
                 return FALSE;
             }

@@ -168,7 +168,7 @@ int main() {
         assert((GetWindowLongW(control,GWL_STYLE)&3)==CBS_DROPDOWNLIST);
     }
     assert(!recordable());
-    assert(label(STATUS_TEXT).find(L"Choose") != wstring::npos);
+    assert(label(PICK)==L"Choose screen");
     RECT bounds{}, actions{};
     GetClientRect(w,&bounds);
     GetWindowRect(GetDlgItem(w,RECORD_TAKE),&actions);
