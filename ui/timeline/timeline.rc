@@ -29,7 +29,7 @@ BEGIN
     EDITTEXT T_X, 90, 132, 70, 20, ES_AUTOHSCROLL
     LTEXT "Center Y (0-1)", -1, 12, 160, 72, 12
     EDITTEXT T_Y, 90, 156, 70, 20, ES_AUTOHSCROLL
-    LTEXT "Bubble size", -1, 12, 184, 72, 12
+    LTEXT "Bubble size", T_SIZE_LABEL, 12, 184, 72, 12
     EDITTEXT T_SIZE, 90, 180, 70, 20, ES_AUTOHSCROLL
     LTEXT "Diameter from 0.12 to 0.40", T_SIZE_HINT, 168, 184, 134, 12
     AUTOCHECKBOX "Enable motion", T_MOTION, 168, 132, 134, 20

@@ -212,7 +212,8 @@ class Panel {
     void enableFields() {
         for (int id : {T_X, T_Y, T_PAD}) EnableWindow(item(id), zoom() || bubble());
         EnableWindow(item(T_SIZE), bubble());
-        ShowWindow(item(T_SIZE_HINT), bubble() ? SW_SHOWNA : SW_HIDE);
+        for (int id : {T_SIZE_LABEL, T_SIZE, T_SIZE_HINT})
+            ShowWindow(item(id), bubble() ? SW_SHOWNA : SW_HIDE);
         EnableWindow(item(T_REMOVE), zoom() && !pending);
         EnableWindow(item(T_AT), marker != 0);
         EnableWindow(item(T_LAYOUT), !zoom() && view.camera);
@@ -433,7 +434,22 @@ class Panel {
             auto w = r.right-r.left, h = r.bottom-r.top;
             int x = r.left + int(std::round(w*std::clamp(read<double>(T_X), 0., 1.)));
             int y = r.top + int(std::round(h*std::clamp(read<double>(T_Y), 0., 1.)));
-            int a = zoom() ? 6 : int(h*std::clamp(read<double>(T_SIZE), .12, .4)/2);
+            if (zoom()) {
+                // A zoom marks a point, not a circle with an adjustable diameter.
+                int u=MulDiv(1, GetDpiForWindow(item(T_PAD)), 96);
+                int arm=MulDiv(9, GetDpiForWindow(item(T_PAD)), 96);
+                auto cross=[&](int extent, int half, int brush) {
+                    RECT horizontal{x-extent,y-half,x+extent+1,y+half+1};
+                    RECT vertical{x-half,y-extent,x+half+1,y+extent+1};
+                    auto ink=reinterpret_cast<HBRUSH>(GetStockObject(brush));
+                    FillRect(dc,&horizontal,ink);
+                    FillRect(dc,&vertical,ink);
+                };
+                cross(arm+u,u,WHITE_BRUSH);
+                cross(arm,0,BLACK_BRUSH);
+                return;
+            }
+            int a = int(h*std::clamp(read<double>(T_SIZE), .12, .4)/2);
             auto old = SelectObject(dc, GetStockObject(HOLLOW_BRUSH));
             auto pen = SelectObject(dc, GetStockObject(WHITE_PEN));
             Ellipse(dc, x-a-1, y-a-1, x+a+1, y+a+1);

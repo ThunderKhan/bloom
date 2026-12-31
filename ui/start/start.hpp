@@ -170,7 +170,7 @@ class Panel {
         else if (!take.display)
             status(choices.empty() ? L"Choose a screen to begin." :
                 index(DISPLAY)<0 ? L"Select the matching display number." : L"Check that the numbers match.");
-        else if (!enough()) status(L"Change folder to save on another drive.");
+        else if (!enough()) status(L"Use Change folder to pick another drive.");
         else if (!checked(CONSENT)) status(L"Check your sources and folder, then confirm.");
         else status(take.options.seconds ? L"Test the stop control to start the countdown." :
                     L"Recording starts as soon as you test the stop control.");
@@ -382,7 +382,7 @@ class Panel {
         }
         SetDlgItemTextW(window, DESTINATION, folder.path.c_str());
         wstring capacity = !folder.id ? L"Choose a local folder." :
-            !enough() ? L"Low disk space. Choose another drive or free at least " +
+            !enough() ? L"Low disk space. Free at least " +
               to_wstring((reserve + take.groupBudget() - folder.freeBytes + 1048575) >> 20) + L" MB." :
             ((folder.freeBytes-reserve)/take.groupBudget()<12 ? wstring(L"Under 1 min") :
              L"About "+to_wstring((folder.freeBytes-reserve)/take.groupBudget()/12)+L" min") +
