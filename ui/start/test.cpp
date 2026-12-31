@@ -92,7 +92,7 @@ static void shot(HWND w,const char* path="panel.bmp"){ RECT bounds{}; GetClientR
     CheckRow row; row.canvas=&canvas;
     Transition heat;
     bool reduced=path[0]=='c';
-    FillRect(mem,&bounds,(HBRUSH)GetStockObject(WHITE_BRUSH));
+    RECT sheet{0,0,width,height}; FillRect(mem,&sheet,(HBRUSH)GetStockObject(WHITE_BRUSH));
     HDC frame=CreateCompatibleDC(dc);
     HBITMAP tile=CreateCompatibleBitmap(dc,width,64);
     auto previous=SelectObject(frame,tile);
@@ -108,15 +108,16 @@ static void shot(HWND w,const char* path="panel.bmp"){ RECT bounds{}; GetClientR
         row.hover.advance((i>=2 && i<=12)||i>=37?100:0,i*20,reduced);
         row.mark.advance(checked?100:0,i*20,reduced || !checked);
         int save=SaveDC(frame);
-        SetViewportOrgEx(frame,8,10,nullptr);
+
         row.draw(mic,frame,{0,0,183,44},96);
         RestoreDC(frame,save);
+        BitBlt(mem,8,64*i+10,183,44,frame,0,0,SRCCOPY);
         heat.advance((i>=14 && i<17)||(i>=21 && i<=31)?100:0,i*20,reduced);
         DRAWITEMSTRUCT d{};
-        d.hwndItem=button; d.hDC=frame; d.rcItem={204,10,384,54};
+        d.hwndItem=button; d.hDC=frame; d.rcItem={0,0,180,44};
         if(i==28||i==29) d.itemState=ODS_SELECTED;
         paintAction(canvas,d,false,heat.value,ActionMark::Folder);
-        BitBlt(mem,0,64*i,width,64,frame,0,0,SRCCOPY);
+        BitBlt(mem,204,64*i+10,180,44,frame,0,0,SRCCOPY);
     }
     SelectObject(frame,previous); DeleteObject(tile); DeleteDC(frame);
     GdiFlush();
