@@ -541,8 +541,8 @@ public:
         HIGHCONTRASTW hc{sizeof(hc)};
         themed=SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(hc),&hc,0) && !(hc.dwFlags&HCF_HIGHCONTRASTON);
         if(themed) {
-            body=bloom::ui::face(win,bloom::ui::bodySize);
-            section=bloom::ui::face(win,bloom::ui::sectionSize,FW_SEMIBOLD);
+            if(!body) body=bloom::ui::face(win,bloom::ui::bodySize);
+            if(!section) section=bloom::ui::face(win,bloom::ui::sectionSize,FW_SEMIBOLD);
             bloom::ui::setBody(win,body);
             if(section) for(int id : {T_PLAY_LABEL,T_MARK_LABEL,T_TRACK_LABEL,T_CLOCK,T_SAVE})
                 send(id,WM_SETFONT,WPARAM(section),TRUE);

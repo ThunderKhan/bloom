@@ -7,16 +7,16 @@ EXSTYLE WS_EX_CONTROLPARENT
 FONT 10, "Segoe UI"
 BEGIN
     LTEXT "Playhead", T_PLAY_LABEL, 12, 10, 72, 12
-    CONTROL "", T_RULER, "msctls_trackbar32", WS_TABSTOP, 90, 6, 248, 20
+    CONTROL "", T_RULER, "msctls_trackbar32", WS_TABSTOP, 90, 10, 248, 18
     RTEXT "", T_CLOCK, 344, 10, 108, 14
     LTEXT "Trim start (s)", -1, 12, 34, 72, 12
     EDITTEXT T_IN, 90, 32, 100, 15, ES_AUTOHSCROLL | ES_RIGHT
     LTEXT "Start point", -1, 202, 34, 54, 12
-    CONTROL "", T_START, "msctls_trackbar32", WS_TABSTOP, 260, 30, 192, 20
+    CONTROL "", T_START, "msctls_trackbar32", WS_TABSTOP, 260, 33, 192, 18
     LTEXT "Trim end (s)", -1, 12, 58, 72, 12
     EDITTEXT T_OUT, 90, 56, 100, 15, ES_AUTOHSCROLL | ES_RIGHT
     LTEXT "End point", -1, 202, 58, 54, 12
-    CONTROL "", T_END, "msctls_trackbar32", WS_TABSTOP, 260, 54, 192, 20
+    CONTROL "", T_END, "msctls_trackbar32", WS_TABSTOP, 260, 57, 192, 18
 
     LTEXT "Scene or zoom", T_MARK_LABEL, 12, 88, 72, 12
     COMBOBOX T_MARK, 90, 84, 244, 112, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
@@ -41,7 +41,7 @@ BEGIN
     LTEXT "Gain (0-2)", T_GAIN_LABEL, 240, 214, 48, 12
     EDITTEXT T_GAIN, 290, 212, 44, 15, ES_AUTOHSCROLL | ES_RIGHT
     LTEXT "Level", T_LEVEL_LABEL, 342, 214, 30, 12
-    CONTROL "", T_LEVEL, "msctls_trackbar32", WS_TABSTOP, 374, 210, 78, 20
+    CONTROL "", T_LEVEL, "msctls_trackbar32", WS_TABSTOP, 374, 213, 78, 18
 
     DEFPUSHBUTTON "Apply edits", T_APPLY, 12, 240, 80, 20
     PUSHBUTTON "Reset fields", T_RESET, 100, 240, 80, 20

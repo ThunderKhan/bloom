@@ -21,10 +21,10 @@ BEGIN
     AUTOCHECKBOX "Camera", CAMERA, 254, 84, 196, 20
     AUTOCHECKBOX "Microphone", MIC, 254, 104, 110, 20
     CONTROL "", MIC_BAR, "Static", SS_OWNERDRAW, 364, 110, 52, 8
-    RTEXT "Off", MIC_LEVEL, 418, 109, 32, 12
+    RTEXT "Off", MIC_LEVEL, 418, 110, 32, 12
     AUTOCHECKBOX "Computer audio", MIX, 254, 124, 110, 20
     CONTROL "", MIX_BAR, "Static", SS_OWNERDRAW, 364, 130, 52, 8
-    RTEXT "Off", MIX_LEVEL, 418, 129, 32, 12
+    RTEXT "Off", MIX_LEVEL, 418, 130, 32, 12
     LTEXT "Includes all apps on this output", AUDIO_HINT, 276, 144, 174, 12
     AUTOCHECKBOX "Save where I click for zooms", CLICKS, 254, 161, 196, 20
     LTEXT "Layout", OPTIONS_TITLE, 18, 205, 36, 12

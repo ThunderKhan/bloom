@@ -241,6 +241,8 @@ class Strip {
         }
         if (line + tracks != last) {
             last = line + tracks;
+            // Leave room for the recovery action and verified time on a second line.
+            SendMessageW(status,WM_SETFONT,WPARAM(s.fault==Fault::None ? heading : font),FALSE);
             SetWindowTextW(status, line.c_str());
             NotifyWinEvent(EVENT_SYSTEM_ALERT, status, OBJID_CLIENT, CHILDID_SELF);
         }
@@ -263,7 +265,9 @@ class Strip {
             if(msg==WM_CTLCOLORDLG) return INT_PTR(GetStockObject(WHITE_BRUSH));
             if(msg==WM_CTLCOLORSTATIC) {
                 auto dc=reinterpret_cast<HDC>(wp);
-                SetTextColor(dc,GetDlgCtrlID(HWND(lp))==14 ? ui::secondary : ui::ink);
+                int id=GetDlgCtrlID(HWND(lp));
+                SetTextColor(dc,id==10 && self->s.fault!=Fault::None ? ui::error :
+                    id==14 ? ui::secondary : ui::ink);
                 SetBkColor(dc,RGB(255,255,255));
                 return INT_PTR(GetStockObject(WHITE_BRUSH));
             }
