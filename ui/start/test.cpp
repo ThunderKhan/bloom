@@ -154,6 +154,8 @@ int main() {
         HWND control=GetDlgItem(w,id);
         assert((GetWindowLongW(control,GWL_STYLE)&3)==CBS_DROPDOWNLIST);
     }
+    auto visible = [&](int id) { return IsWindowVisible(GetDlgItem(w,id))!=FALSE; };
+    assert(!visible(MIC_BAR) && !visible(MIX_BAR) && visible(MIC_LEVEL) && visible(MIX_LEVEL));
     assert(label(RECORD_TAKE)==L"Test and record");
     assert(!recordable());
     assert(label(PICK)==L"Choose screen" && label(STATUS_TEXT).find(L"optional")!=wstring::npos);
@@ -212,6 +214,7 @@ int main() {
     assert(!host.previews && !recordable() && IsDlgButtonChecked(w, MIC));
     click(FOLDER);
     assert(label(MIC) == L"Mic unavailable");
+    assert(!visible(MIC_BAR) && !visible(MIC_LEVEL));
     assert(label(STATUS_TEXT).find(L"Uncheck") != wstring::npos);
     click(MIX);
     assert(IsDlgButtonChecked(w, MIC) && IsDlgButtonChecked(w, MIX));
@@ -241,6 +244,7 @@ int main() {
     click(MIC);
     click(MIX);
     click(CLICKS);
+    assert(visible(MIC_BAR) && visible(MIX_BAR) && visible(MIC_LEVEL) && visible(MIX_LEVEL));
     assert(label(MIC_LEVEL)==L"63%" && label(MIX_LEVEL)==L"63%");
     for (int scene : {1,3}) {
         select(w,LAYOUT,scene);
@@ -255,6 +259,7 @@ int main() {
     assert(host.starts == 2 && !host.previews && s.camera && s.mic && s.mix && s.clicks);
     assert(s.groupBudget() == 10554000 && s.options.reduced);
     panel.update({2, 1, Phase::arming, 3});
+    assert(!visible(MIC_BAR) && !visible(MIX_BAR));
     for (int id : {CAMERA, MIC, MIX, CLICKS, CONSENT})
         assert(IsDlgButtonChecked(w, id) && !IsWindowEnabled(GetDlgItem(w, id)));
     assert(s.scene == Scene::presenter && SendDlgItemMessageW(w, LAYOUT, CB_GETCURSEL, 0, 0) == 2);

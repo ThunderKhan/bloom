@@ -58,17 +58,23 @@ struct Routes {
         return hot[4] && (!take.screen || (hot[0] && hot[5])) &&
                (!take.camera || hot[2]) && (!(take.screen && take.camera) || (hot[1] && hot[3]));
     }
-    std::wstring help() const {
-        std::wstring line = tray ? L"Right-click the Bloom tray icon for controls. Double-click to stop." : L"Tray unavailable.";
+    std::wstring unavailableKeys() const {
+        std::wstring line;
         bool any = false;
         for (int i = 0; i < 7; ++i) {
             if (!hot[i]) {
-                if (!any) line += L"\r\nUnavailable Ctrl+Alt:";
+                if (!any) line += L"Unavailable Ctrl+Alt:";
                 line += any ? L", " : L" ";
                 line += keys[i];
                 any = true;
             }
         }
+        return line;
+    }
+    std::wstring help() const {
+        std::wstring line = tray ? L"Right-click Bloom in the system tray for controls. Double-click to stop." : L"Tray unavailable.";
+        auto missing=unavailableKeys();
+        if (!missing.empty()) line+=L"\r\n"+missing;
         return line;
     }
 };
@@ -208,7 +214,7 @@ class Strip {
         line += L"   \u00b7   ";
         line += layouts[static_cast<int>(s.scene)];
         if (confirming) line += L"   Stop to finish or Esc to go back";
-        else if (rejected) line += L"   Request refused. Try again.";
+        else if (rejected) line += L"   Action refused. Try again.";
         else if (s.fault != Fault::None) {
             constexpr const wchar_t* reasons[] = {L"", L"Action unavailable", L"Access denied", L"Unsupported input",
                 L"Device disconnected", L"Disk almost full", L"Busy", L"Invalid project", L"Outdated request", L"Overloaded", L"Encoding failed"};

@@ -214,6 +214,8 @@ int main() {
         silent.v.draft.audio.clear();
         Panel panel(silent,silent.v);
         win = panel.create(owner);
+        for (int id : {T_MUTE,T_GAIN,T_LEVEL,T_GAIN_LABEL,T_LEVEL_LABEL})
+            assert(!(GetWindowLongW(control(id),GWL_STYLE)&WS_VISIBLE));
         assert(get(T_TRACK) == L"No audio" && !IsWindowEnabled(control(T_MUTE)));
         set(T_IN,L"0.0000001"); click(T_APPLY);
         assert(silent.sent.empty() && get(T_STATUS).starts_with(L"Enter seconds"));

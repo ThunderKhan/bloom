@@ -72,6 +72,8 @@ int main() {
     assert(strip.prepare(false));
     auto routes = strip.availability();
     tray.routes=routes;
+    assert(routes.unavailableKeys().starts_with(L"Unavailable Ctrl+Alt: 1"));
+    assert(routes.unavailableKeys().find(L"Double-click")==std::wstring::npos);
     assert(!routes.hot[0] && !routes.hot[4] && routes.hot[6] && routes.tray);
     Snapshot s{42,3,State::Recording,Scene::Bubble,true,true,true,false,3000000,2000000};
     assert(!strip.begin(s,false,false));
