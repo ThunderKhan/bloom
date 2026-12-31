@@ -24,7 +24,7 @@ inline void paintAction(Canvas& canvas, const DRAWITEMSTRUCT& d, bool primary, i
     const COLORREF ink = disabled ? RGB(106,103,116) :
         primary ? white : RGB(40,35,49);
     const COLORREF edge = primary || disabled ? fill :
-        pressed ? RGB(194,31,80) : tint(RGB(207,204,214),RGB(194,31,80));
+        pressed ? RGB(194,31,80) : tint(RGB(141,136,150),RGB(194,31,80));
 
     FillRect(dc, &box, reinterpret_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)));
     SelectObject(dc, GetStockObject(DC_BRUSH));
