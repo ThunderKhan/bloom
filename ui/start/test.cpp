@@ -116,6 +116,29 @@ int main() {
     assert(fade.moving() && fade.value>0 && fade.value<100);
     fade.advance(0,280,true);
     assert(!fade.moving() && fade.value==0);
+    // Very short reversals return in proportion to the remaining distance.
+    Transition brief;
+    brief.advance(100,0,false);
+    brief.advance(100,16,false);
+    const int turned=brief.value;
+    brief.advance(0,16,false);
+    assert(turned>0 && turned<50 && brief.value==turned);
+    brief.advance(0,91,false);
+    assert(brief.value==0 && !brief.moving());
+    for(int delay=0;delay<=150;++delay) {
+        Transition interrupted;
+        interrupted.advance(100,0,false);
+        interrupted.advance(100,delay,false);
+        int prev=interrupted.value;
+        interrupted.advance(0,delay,false);
+        assert(interrupted.value==prev);
+        for(int t=1;t<=150;++t) {
+            interrupted.advance(0,delay+t,false);
+            assert(interrupted.value>=0 && interrupted.value<=prev);
+            prev=interrupted.value;
+        }
+        assert(!interrupted.moving() && !prev);
+    }
     Fake host;
     Panel panel(host, "", false);
     HWND w = panel.create();

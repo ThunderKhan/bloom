@@ -165,6 +165,7 @@ class Panel {
     size_t marker{}, track{};
     Time play{};
     bool filling{}, pending{}, dragging{};
+    POINT dragPoint{};
     static constexpr int range = 10000;
 
     HWND item(int id) const { return GetDlgItem(win, id); }
@@ -236,7 +237,14 @@ class Panel {
         host.seek(play);
         InvalidateRect(item(T_PAD), nullptr, TRUE);
     }
+    void cancelDrag() {
+        if (!dragging) return;
+        dragging=false;
+        if (GetCapture()==item(T_PAD)) ReleaseCapture();
+        InvalidateRect(item(T_PAD),nullptr,FALSE);
+    }
     void fill() {
+        cancelDrag();
         filling = true;
         pending = false;
         const auto& d = view.draft;
@@ -433,8 +441,8 @@ class Panel {
         if (!(bubble() || zoom())) return;
         try {
             auto w = r.right-r.left, h = r.bottom-r.top;
-            int x = r.left + int(std::round(w*std::clamp(read<double>(T_X), 0., 1.)));
-            int y = r.top + int(std::round(h*std::clamp(read<double>(T_Y), 0., 1.)));
+            int x = dragging ? dragPoint.x : r.left + int(std::round(w*std::clamp(read<double>(T_X), 0., 1.)));
+            int y = dragging ? dragPoint.y : r.top + int(std::round(h*std::clamp(read<double>(T_Y), 0., 1.)));
             if (zoom()) {
                 // A zoom marks a point, not a circle with an adjustable diameter.
                 int u=MulDiv(1, GetDpiForWindow(item(T_PAD)), 96);
@@ -470,23 +478,27 @@ class Panel {
             EndPaint(h, &ps);
             return 0;
         }
-        if (msg == WM_CAPTURECHANGED) p.dragging = false;
-        if (msg == WM_LBUTTONDOWN) {
+        if (msg == WM_CAPTURECHANGED || msg == WM_CANCELMODE) p.cancelDrag();
+        if (msg == WM_LBUTTONDOWN && IsWindowEnabled(h)) {
             SetCapture(h);
-            p.dragging = true;
+            p.dragging = GetCapture()==h;
         }
-        if (p.dragging && (msg == WM_MOUSEMOVE || msg == WM_LBUTTONUP)) {
-            auto r = p.area();
-            p.show(T_X, std::clamp(double(GET_X_LPARAM(l)-r.left)/(r.right-r.left), 0., 1.));
-            p.show(T_Y, std::clamp(double(GET_Y_LPARAM(l)-r.top)/(r.bottom-r.top), 0., 1.));
-            if (msg == WM_LBUTTONUP) {
-                p.dragging = false;
-                ReleaseCapture();
-                SendMessageW(p.win, WM_COMMAND, T_APPLY, 0);
-            }
+        if (p.dragging && (msg==WM_LBUTTONDOWN || msg==WM_MOUSEMOVE || msg==WM_LBUTTONUP)) {
+            auto r=p.area();
+            if (IsRectEmpty(&r)) { p.cancelDrag(); return 0; }
+            // Only the preview follows the pointer. Keep draft fields and focus
+            // untouched until release so a lost capture cannot leave half an edit.
+            p.dragPoint={std::clamp<LONG>(GET_X_LPARAM(l),r.left,r.right),
+                         std::clamp<LONG>(GET_Y_LPARAM(l),r.top,r.bottom)};
+            if (msg==WM_LBUTTONUP) {
+                const auto point=p.dragPoint;
+                p.cancelDrag();
+                p.show(T_X,double(point.x-r.left)/(r.right-r.left));
+                p.show(T_Y,double(point.y-r.top)/(r.bottom-r.top));
+                SendMessageW(p.win,WM_COMMAND,T_APPLY,0);
+            } else InvalidateRect(h,nullptr,FALSE);
             return 0;
         }
-        if (msg == WM_LBUTTONDOWN) return 0;
         return DefSubclassProc(h, msg, w, l);
     }
     static INT_PTR CALLBACK dialog(HWND h, UINT msg, WPARAM w, LPARAM l) {
@@ -587,7 +599,9 @@ public:
     }
     // Call before IsDialogMessageW in the owner's message pump.
     bool key(const MSG& m, bool ctrl) {
-        if (m.message != WM_KEYDOWN || !IsChild(win, m.hwnd)) return false;
+        if (m.message != WM_KEYDOWN) return false;
+        if (dragging && m.wParam==VK_ESCAPE) { cancelDrag(); return true; }
+        if (!IsChild(win, m.hwnd)) return false;
         int id = GetDlgCtrlID(m.hwnd);
         if (id == T_IN || id == T_OUT || id == T_AT || id == T_X || id == T_Y ||
             id == T_SIZE || id == T_GAIN) return false;

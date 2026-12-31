@@ -113,6 +113,19 @@ int main() {
     GetClientRect(pad,&r);
     int w = std::min(r.right,r.bottom*16/9);
     int h = w*9/16;
+    const auto startX=get(T_X), startY=get(T_Y);
+    auto editsBefore=peer.sent.size();
+    for(bool escape : {false,true}) {
+        SendMessageW(pad,WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(w-10,h-10));
+        assert(GetCapture()==pad);
+        SendMessageW(pad,WM_MOUSEMOVE,MK_LBUTTON,MAKELPARAM(10,12));
+        assert(get(T_X)==startX && get(T_Y)==startY);
+        if(escape) assert(key(T_MARK,VK_ESCAPE,false));
+        else ReleaseCapture();
+        assert(GetCapture()!=pad);
+        SendMessageW(pad,WM_LBUTTONUP,0,MAKELPARAM(10,12));
+        assert(peer.sent.size()==editsBefore && get(T_X)==startX && get(T_Y)==startY);
+    }
     SendMessageW(pad,WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(w-10,h-10));
     SendMessageW(pad,WM_MOUSEMOVE,MK_LBUTTON,MAKELPARAM(-5,-5));
     SendMessageW(pad,WM_LBUTTONUP,0,MAKELPARAM(-5,-5));
