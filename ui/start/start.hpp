@@ -172,7 +172,8 @@ class Panel {
                 index(DISPLAY)<0 ? L"Select the matching display number." : L"Confirm the display number to continue.");
         else if (!enough()) status(L"Change folder to save on another drive.");
         else if (!checked(CONSENT)) status(L"Check the box above to confirm your choices.");
-        else status(L"Test Stop first. Recording follows the countdown.");
+        else status(take.options.seconds ? L"Test Stop first. Recording follows the countdown." :
+                    L"Recording starts as soon as you test Stop.");
     }
     void meters() {
         if (take.camera && !session) InvalidateRect(item(PREVIEW), nullptr, FALSE);
@@ -382,10 +383,10 @@ class Panel {
         SetDlgItemTextW(window, SPACE_LEFT, capacity.c_str());
         wstring summary = choices.empty() ? L"No display selected" : L"Display confirmation pending";
         for (auto& d : choices) if (take.display && d.id == take.display) summary = L"Display " + to_wstring(d.number);
-        if (take.camera) summary += L"   \u00b7   Camera";
-        if (take.mic) summary += L"   \u00b7   Microphone";
-        if (take.mix) summary += L"   \u00b7   Computer audio";
-        if (take.clicks) summary += L"   \u00b7   Click positions";
+        if (take.camera) summary += L"  /  Camera";
+        if (take.mic) summary += L"  /  Microphone";
+        if (take.mix) summary += L"  /  Computer audio";
+        if (take.clicks) summary += L"  /  Click positions";
         SetDlgItemTextW(window, SUMMARY, summary.c_str());
         meters();
     }
@@ -496,7 +497,8 @@ class Panel {
             if (!session) reset(L"Start denied. Check permissions and space, then choose again.");
             else {
                 take = confirmed;
-                status(L"Test Stop now to start the countdown. Press Esc to cancel.");
+                status(take.options.seconds ? L"Test Stop to start the countdown. Esc cancels." :
+                       L"Test Stop to start recording immediately. Esc cancels.");
                 SetFocus(item(IDCANCEL));
             }
         }
@@ -708,7 +710,7 @@ public:
         } else if (!cancelling) {
             if (countdown && s.remainingSeconds >= *countdown) return;
             countdown = s.remainingSeconds;
-            SetDlgItemTextW(window,VIEW_LABEL,L"Press Esc to cancel the countdown.");
+            SetDlgItemTextW(window,VIEW_LABEL,s.remainingSeconds ? L"Press Esc to cancel the countdown." : L"");
             InvalidateRect(item(PREVIEW),nullptr,FALSE);
             status(s.remainingSeconds ? L"Recording in " + to_wstring(s.remainingSeconds) +
                 (s.remainingSeconds==1 ? L" second." : L" seconds.") :

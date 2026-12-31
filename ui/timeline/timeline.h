@@ -421,6 +421,11 @@ class Panel {
     void draw(HDC dc) {
         RECT r = area();
         host.paint(dc, r, zoom());
+        if (themed) {
+            const auto oldColor = SetDCBrushColor(dc, RGB(207,204,214));
+            FrameRect(dc, &r, reinterpret_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+            SetDCBrushColor(dc, oldColor);
+        }
         if (!(bubble() || zoom())) return;
         try {
             auto w = r.right-r.left, h = r.bottom-r.top;
@@ -441,8 +446,7 @@ class Panel {
         if (msg == WM_PAINT) {
             PAINTSTRUCT ps{};
             auto dc = BeginPaint(h, &ps);
-            if (p.themed) SetDCBrushColor(dc, RGB(39,34,44));
-            FillRect(dc, &ps.rcPaint, p.themed ? reinterpret_cast<HBRUSH>(GetStockObject(DC_BRUSH)) : GetSysColorBrush(COLOR_BTNFACE));
+            FillRect(dc, &ps.rcPaint, p.themed ? reinterpret_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)) : GetSysColorBrush(COLOR_BTNFACE));
             try { p.draw(dc); } catch (...) { p.announce(L"Preview unavailable."); }
             EndPaint(h, &ps);
             return 0;
