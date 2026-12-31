@@ -9,6 +9,18 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Check recorder prerequisites and output protection
+        shell: pwsh
+        run: |
+          $trial = Join-Path $env:RUNNER_TEMP 'BloomTrial'
+          & ./host/record/windows.ps1 -CheckOnly -OutputDirectory $trial
+          if (Test-Path -LiteralPath $trial) { throw 'Preflight created output' }
+          try {
+            & ./host/record/windows.ps1 -CheckOnly -OutputDirectory $env:RUNNER_TEMP
+            throw 'Accepted existing output'
+          } catch {
+            if ($_.Exception.Message -notlike 'Choose a new output folder*') { throw }
+          }
       - run: pwsh -NoProfile -File host/record/windows.ps1 -OutputDirectory "$env:RUNNER_TEMP\BloomTrial"
       - name: Keep the tested Windows recorder for the attended trial
         if: github.event.pull_request.head.repo.full_name == github.repository

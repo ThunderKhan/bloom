@@ -2,9 +2,21 @@
 
 Development build for [T018](../../docs/tickets/T018_RECORD.md). This writes separate local sources and a timed event log. The studio and Open Project flow are pending T020.
 
+## Run the Windows trial without compiling
+
+Open [PR 26](https://github.com/ThunderKhan/bloom/pull/26), select the recorder check for the commit you want to try and open its Actions run. Download the **Bloom-Windows-x64-trial** artifact while available (seven days). Extract the whole archive into a fresh folder and run `BloomRecord.exe` beside the three `record_*.dll` files. Keep the license with them. This path needs no build tools. A trial build still requires attended verification.
+
 ## Build and verify
 
 Use Windows x64 with PowerShell 7.4+, Visual Studio x64 desktop C++ tools, SDK 10.0.26100.0, LLVM 20.1.8 and Python 3. Build while connected for the Blood 0.0.26 download. From the repository root on ticket/T018 use a fresh output directory.
+
+Check the local tools first. This command does not download Blood, create a build folder, compile code or open recording devices. It checks the standard LLVM install first and falls back to PATH if absent. It checks the SDK environment selected by Visual Studio. Only a full build verifies linking and media output.
+
+~~~powershell
+pwsh -NoProfile -File host/record/windows.ps1 -CheckOnly
+~~~
+
+After the check passes, build from the same shell. Relative output paths start at your current directory. Existing paths are refused before the download.
 
 ~~~powershell
 $out = Join-Path $env:TEMP ([guid]::NewGuid())
