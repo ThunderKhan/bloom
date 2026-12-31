@@ -613,7 +613,15 @@ class Panel {
         RECT r{}, client{};
         GetWindowRect(window, &r);
         GetClientRect(window, &client);
+        // The initial client rect excludes the resource's horizontal bar.
+        // Include the actual footer, even when it extends below that rect.
         fullHeight = client.bottom;
+        for (int id : {STATUS_TEXT, IDCANCEL, RECORD_TAKE}) {
+            RECT footer{};
+            GetWindowRect(item(id),&footer);
+            MapWindowPoints(nullptr,window,reinterpret_cast<POINT*>(&footer),2);
+            fullHeight=(std::max)(fullHeight,int(footer.bottom)+4);
+        }
         MONITORINFO monitor{sizeof(monitor)};
         GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor);
         auto work = monitor.rcWork;
