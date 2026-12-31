@@ -37,6 +37,7 @@ class App final : public Setup {
                 app->invalidateDisplay();
                 if (app->job) app->job->locked=true;
                 app->stopPreviews();
+                if (!app->job && app->panel) app->setup.displayChanged();
             }
             if (msg==WM_CLOSE) {
                 if (app->job) app->job->abort=true;

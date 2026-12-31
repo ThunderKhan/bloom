@@ -142,7 +142,7 @@ class Panel {
     wstring testAction;
     unsigned testSeconds{};
     Preferences preferred;
-    bool lockedMotion, finished{}, cancelling{}, modal{};
+    bool lockedMotion, finished{}, cancelling{}, modal{}, displayInvalid{};
     int fullWidth{}, fullHeight{}, offset{}, left{};
     bool sizing{};
     static constexpr uint64_t reserve = 512ULL << 20;
@@ -553,6 +553,11 @@ class Panel {
             }
         }
         modal = false;
+        if (displayInvalid) {
+            displayInvalid=false;
+            displayChanged();
+            return;
+        }
         refresh();
         if (id != PICK && id != OPEN_PROJECT && id != RECORD_TAKE &&
             (id != CONFIRM || take.display)) guide();
@@ -805,6 +810,13 @@ public:
         bool handled = window && IsDialogMessageW(window, &msg);
         if (window && (msg.message == WM_KEYDOWN || msg.message == WM_KEYUP)) ensureFocus();
         return handled;
+    }
+    // Pickers pump messages. Discard their result after the command returns.
+    void displayChanged() {
+        if (!window || finished || session) return;
+        if (modal) { displayInvalid=true; return; }
+        reset(L"Screen access changed. Choose your screen again.");
+        ensureFocus();
     }
     void stopTest(const wstring& action,unsigned seconds) {
         if (!window || !session || cancelling || countdown || !seconds) return;

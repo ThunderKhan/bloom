@@ -10,9 +10,11 @@ struct Fake : Host {
     bool deny{}, mismatch{}, dismiss{}, refuseStart{};
     int frames{}, cancels{}, starts{}, previews{};
     Selection last{};
+    Panel* invalidateDuringPick{};
     std::string actions;
     std::vector<Display> pick(HWND) override {
         actions += 'P';
+        if (invalidateDuringPick) invalidateDuringPick->displayChanged();
         if (dismiss) return {};
         return {{42, 2, 1920, 1080}};
     }
@@ -389,11 +391,26 @@ int main() {
     assert(!host.previews && !recordable() && !IsDlgButtonChecked(w, MIC));
     host.refuseStart = false;
     choose();
+    click(MIC);
+    click(CLICKS);
+    click(CONSENT);
+    assert(recordable() && host.previews==1);
+    panel.displayChanged();
+    assert(!recordable() && !host.previews && GetFocus()==GetDlgItem(w,PICK));
+    for (int id : {MIC, CLICKS, CONSENT}) assert(!IsDlgButtonChecked(w,id));
+    assert(label(STATUS_TEXT).find(L"Screen access changed")!=wstring::npos);
+    host.invalidateDuringPick=&panel;
+    space(PICK);
+    host.invalidateDuringPick=nullptr;
+    assert(!IsWindowVisible(GetDlgItem(w,DISPLAY)) && !recordable());
+    assert(GetFocus()==GetDlgItem(w,PICK));
+    choose();
     click(CONSENT);
     click(RECORD_TAKE);
     panel.update({4, 2, Phase::arming, 3});
     assert(label(STATUS_TEXT).find(L"3 seconds") != wstring::npos);
     panel.update({4, 2, Phase::arming, 2});
+    panel.displayChanged(); // The active job owns cancellation.
     assert(label(STATUS_TEXT).find(L"2 seconds") != wstring::npos);
     panel.update({4, 2, Phase::arming, 3}); // delayed earlier tick
     panel.update({4, 1, Phase::recording}); // obsolete generation

@@ -23,6 +23,14 @@ void captureFaultGuards() {
     assert(captureFault(D::closed)==Fault::DeviceLost);
     assert(captureFault(C::lost)==Fault::DeviceLost);
     Input in{};
+    // No audio means drain can finish without polling either producer.
+    Interval late(in,0);
+    late.cameraWorker=std::jthread([&](std::stop_token stop) {
+        while (!stop.stop_requested()) std::this_thread::yield();
+        late.fail(Fault::Permission);
+    });
+    try { late.finish(1000000,0); assert(false); }
+    catch (Fault f) { assert(f==Fault::Permission && !late.cameraWorker.joinable()); }
     Interval src(in,0);
     src.check();
     src.fail(Fault::Permission);

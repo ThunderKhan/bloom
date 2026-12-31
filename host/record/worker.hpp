@@ -86,7 +86,7 @@ struct Job {
             if (stopPending()) { session.apply(Stop); return false; }
             src.poll(); Sleep(2);
         }
-        inspect();
+        inspect(); src.check();
         session.apply(Started);
         notify();
         bool down=in.selection.clicks && (GetAsyncKeyState(VK_LBUTTON)&0x8000);
@@ -102,9 +102,7 @@ struct Job {
                     bool pause=r->command==live::Command::Pause;
                     session.apply(pause?Pause:Stop);
                     if(!pause) notify();
-                    src.screen.request_stop(); src.cameraWorker.request_stop();
-                    src.drain(wall,time);
-                    src.close();
+                    src.finish(wall,time);
                     pipeline.pump(time,pause?End::Pause:End::Stop);
                     if(pause) {
                         while(writer.committed()!=time) { inspect(); writer.check(); Sleep(5); }

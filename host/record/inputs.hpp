@@ -169,6 +169,14 @@ struct Interval {
         if (screen.joinable()) screen.join();
         if (cameraWorker.joinable()) cameraWorker.join();
     }
+    void finish(Time wall,Time end) {
+        screen.request_stop();
+        cameraWorker.request_stop();
+        drain(wall,end);
+        close();
+        // A producer may have reported a fault during the last drain.
+        check();
+    }
     ~Interval(){ close(); }
 };
 }
