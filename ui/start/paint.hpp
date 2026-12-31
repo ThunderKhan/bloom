@@ -4,7 +4,9 @@
 
 namespace bloom::start {
 
-inline void paintAction(Canvas& canvas, const DRAWITEMSTRUCT& d, bool primary, int heat, bool screen=false, bool folder=false, bool record=false) {
+enum class ActionMark { None, Screen, Folder, Record, ActiveLayout };
+
+inline void paintAction(Canvas& canvas, const DRAWITEMSTRUCT& d, bool primary, int heat, ActionMark mark=ActionMark::None) {
     HDC dc = d.hDC;
     const int saved = SaveDC(dc);
     if (!saved) return;
@@ -47,9 +49,9 @@ inline void paintAction(Canvas& canvas, const DRAWITEMSTRUCT& d, bool primary, i
     RECT measured{};
     DrawTextW(dc,label,-1,&measured,DT_CALCRECT|DT_SINGLELINE);
     float dpi=GetDpiForWindow(d.hwndItem)/96.f;
-    int diameter=primary ? h/4 : int(17*dpi);
+    int diameter=mark==ActionMark::Record ? h/4 : int(17*dpi);
     int lead=diameter+int(8*dpi);
-    bool icon=(record||screen||folder) && measured.right+lead<=content.right-content.left;
+    bool icon=(mark!=ActionMark::None && mark!=ActionMark::ActiveLayout) && measured.right+lead<=content.right-content.left;
     if(canvas.paint(dc,d.rcItem,[&](Canvas& c){
         float x=float(box.left),y=float(box.top),w=float(box.right-box.left),height=float(box.bottom-box.top);
         float ring=focus ? 2*dpi : 0;
@@ -59,13 +61,18 @@ inline void paintAction(Canvas& canvas, const DRAWITEMSTRUCT& d, bool primary, i
             float pad=3*dpi;
             c.rect(x+pad,y+pad,w-2*pad,height-2*pad,5*dpi,fill,white,1.6f*dpi);
         }
+        if(mark==ActionMark::ActiveLayout && !disabled) {
+            // The underline distinguishes the active layout even without color.
+            float cx=x+w/2;
+            c.line(cx-10*dpi,y+height-5*dpi,cx+10*dpi,y+height-5*dpi,edge,2*dpi);
+        }
         if(!icon) return;
         float a=x+(w-measured.right-lead)/2,b=y+(height-diameter)/2;
         float u=diameter/16.f;
-        auto stroke=disabled?ink:tint(ink,RGB(185,24,72));
+        auto stroke=(primary||disabled)?ink:tint(ink,RGB(185,24,72));
         auto line=[&](float l,float t,float r,float end){ c.line(a+l*u,b+t*u,a+r*u,b+end*u,stroke,1.4f*u); };
-        if(primary) c.circle(a+8*u,b+8*u,8*u,ink);
-        else if(screen) {
+        if(mark==ActionMark::Record) c.circle(a+8*u,b+8*u,8*u,ink);
+        else if(mark==ActionMark::Screen) {
             c.rect(a,b+u,16*u,11*u,1.6f*u,fill,stroke,1.4f*u);
             line(8,12,8,15); line(5,15,11,15);
         } else {

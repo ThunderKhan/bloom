@@ -220,6 +220,7 @@ class Panel {
         EnableWindow(item(T_TRACK), !pending && !view.draft.audio.empty());
         for (int id : {T_MUTE, T_GAIN, T_LEVEL}) EnableWindow(item(id), !view.draft.audio.empty());
         InvalidateRect(item(T_PAD), nullptr, TRUE);
+        InvalidateRect(item(T_SAVE), nullptr, FALSE);
     }
     void add(int id, const wstring& text) {
         check(send(id, CB_ADDSTRING, 0, LPARAM(text.c_str())) >= 0, L"Cannot list cues. Reopen review.");
@@ -489,7 +490,7 @@ class Panel {
                     return INT_PTR(GetStockObject(WHITE_BRUSH));
                 }
                 if(msg==WM_DRAWITEM && reinterpret_cast<DRAWITEMSTRUCT*>(l)->CtlType==ODT_BUTTON) {
-                    bloom::start::paintAction(p->canvas,*reinterpret_cast<DRAWITEMSTRUCT*>(l),w==T_SAVE,0);
+                    bloom::start::paintAction(p->canvas,*reinterpret_cast<DRAWITEMSTRUCT*>(l),w==T_SAVE && (p->pending || p->view.dirty),0);
                     return TRUE;
                 }
             }

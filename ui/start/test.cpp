@@ -156,7 +156,7 @@ int main() {
     }
     assert(label(RECORD_TAKE)==L"Test and record");
     assert(!recordable());
-    assert(label(STATUS_TEXT).find(L"Choose") != wstring::npos);
+    assert(label(PICK)==L"Choose screen" && label(STATUS_TEXT).find(L"optional")!=wstring::npos);
     RECT bounds{}, actions{};
     GetClientRect(w,&bounds);
     GetWindowRect(GetDlgItem(w,RECORD_TAKE),&actions);
@@ -164,6 +164,7 @@ int main() {
     if (!(GetWindowLongW(w,GWL_STYLE)&WS_HSCROLL)) assert(actions.right<=bounds.right);
     if (!(GetWindowLongW(w,GWL_STYLE)&WS_VSCROLL)) assert(actions.bottom<=bounds.bottom);
     choose();
+    assert(label(PICK)==L"Change screen");
     assert(label(STATUS_TEXT).find(L"confirm") != wstring::npos);
     assert(!IsWindowVisible(GetDlgItem(w,DISPLAY)) && IsWindowVisible(GetDlgItem(w,SUMMARY)));
     assert(GetFocus() == GetDlgItem(w, CAMERA));
