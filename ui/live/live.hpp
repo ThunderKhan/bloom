@@ -132,7 +132,7 @@ class Strip {
     start::Canvas canvas;
     bool themed{};
     HWND window{}, buttons[7]{}, status{}, badges{}, timer{}, help{}, preview{};
-    HFONT font{}, heading{};
+    HFONT font{}, heading{}, clockFont{};
     HICON flower{};
     NOTIFYICONDATAW icon{};
     Tray tray;
@@ -263,7 +263,7 @@ class Strip {
             if(msg==WM_CTLCOLORDLG) return INT_PTR(GetStockObject(WHITE_BRUSH));
             if(msg==WM_CTLCOLORSTATIC) {
                 auto dc=reinterpret_cast<HDC>(wp);
-                SetTextColor(dc,GetDlgCtrlID(HWND(lp))==14 ? RGB(87,80,91):RGB(39,34,46));
+                SetTextColor(dc,GetDlgCtrlID(HWND(lp))==14 ? ui::secondary : ui::ink);
                 SetBkColor(dc,RGB(255,255,255));
                 return INT_PTR(GetStockObject(WHITE_BRUSH));
             }
@@ -331,20 +331,21 @@ public:
         AdjustWindowRectExForDpi(&r, t.dlg.style, FALSE, t.dlg.dwExtendedStyle, dpi);
         SetWindowPos(window, nullptr, 0, 0, r.right-r.left, r.bottom-r.top,
                      SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOZORDER);
-        font = CreateFontW(-px(14),0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,0,0,L"Segoe UI");
-        heading = CreateFontW(-px(18),0,0,0,FW_SEMIBOLD,0,0,0,DEFAULT_CHARSET,0,0,0,0,L"Segoe UI");
+        font = ui::face(window,ui::bodySize);
+        heading = ui::face(window,ui::sectionSize,FW_SEMIBOLD);
+        clockFont = ui::face(window,20,FW_BOLD,L"Consolas");
         auto add = [&](int id, const wchar_t* name, int x, int y, int width, int height) {
             bool button = id >= first && id < first + 7;
             auto h = CreateWindowExW(0, button ? L"BUTTON" : L"STATIC", name,
                 WS_CHILD | WS_VISIBLE | (button ? WS_TABSTOP | (themed?BS_OWNERDRAW:BS_PUSHBUTTON) : (SS_NOPREFIX | (id==11 ? SS_RIGHT : 0))),
                 px(x), px(y), px(width), px(height), window, reinterpret_cast<HMENU>(INT_PTR(id)),
                 GetModuleHandleW(nullptr), nullptr);
-            SendMessageW(h, WM_SETFONT, reinterpret_cast<WPARAM>(id==11 ? heading : font), FALSE);
+            SendMessageW(h, WM_SETFONT, reinterpret_cast<WPARAM>(id==11 && clockFont ? clockFont : id==10 ? heading : font), FALSE);
             return h;
         };
-        status = add(10,L"",16,12,408,40);
-        timer = add(11,L"",432,12,120,24);
-        badges = add(12,L"",16,56,424,40);
+        status = add(10,L"",16,12,408,44);
+        timer = add(11,L"",432,11,120,26);
+        badges = add(12,L"",16,56,424,44);
         preview = add(13,L"",456,40,96,54);
         help = add(14,L"",16,204,536,40);
         if (!status || !badges || !timer || !help || !preview || !font || !heading) { close(); return false; }
@@ -414,6 +415,8 @@ public:
         }
         if (font) DeleteObject(font);
         if (heading) DeleteObject(heading);
+        if (clockFont) DeleteObject(clockFont);
+        clockFont=nullptr;
         if (flower) DestroyIcon(flower);
         heading = nullptr;
         flower = nullptr;

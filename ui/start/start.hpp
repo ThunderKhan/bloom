@@ -91,7 +91,7 @@ protected:
 class Panel {
     Host& host;
     HWND window{};
-    HFONT heading{}, section{}, numeral{};
+    HFONT heading{}, section{}, numeral{}, body{};
     bool contrast{};
     unsigned levels[2]{};
     UINT_PTR animationTimer{};
@@ -238,7 +238,7 @@ class Panel {
         DrawTextW(dc,title.c_str(),-1,&label,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
         if(!compact && selected) {
             OffsetRect(&label,0,int(21*u));
-            SelectObject(dc,reinterpret_cast<HFONT>(SendMessageW(window,WM_GETFONT,0,0)));
+            SelectObject(dc,reinterpret_cast<HFONT>(SendMessageW(item(VIEW_LABEL),WM_GETFONT,0,0)));
             SetTextColor(dc,RGB(219,211,221));
             auto resolution=to_wstring(selected->width)+L" \u00d7 "+to_wstring(selected->height);
             DrawTextW(dc,resolution.c_str(),-1,&label,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
@@ -551,17 +551,18 @@ class Panel {
         GetClientRect(window, &client);
         SCROLLINFO info{sizeof(info), SIF_RANGE | SIF_PAGE, 0, fullHeight - 1, UINT(client.bottom)};
         SetScrollInfo(window, SB_VERT, &info, TRUE);
-        numeral = CreateFontW(-MulDiv(58, GetDpiForWindow(window), 96), 0, 0, 0, FW_SEMIBOLD,
-            FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
-        heading = CreateFontW(-MulDiv(20, GetDpiForWindow(window), 96), 0, 0, 0, FW_SEMIBOLD,
-            FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-        SendMessageW(item(HEADING), WM_SETFONT, WPARAM(heading), TRUE);
         HIGHCONTRASTW hc{sizeof(hc)};
         contrast = SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0) &&
                    (hc.dwFlags & HCF_HIGHCONTRASTON);
-        section = CreateFontW(-MulDiv(14, GetDpiForWindow(window), 96), 0, 0, 0, FW_SEMIBOLD,
-            FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-        for (int id : {SCREEN_TITLE, INPUT_TITLE, RECORD_TAKE, DESTINATION, SUMMARY})
+        if (!contrast) {
+            body=ui::face(window,ui::bodySize);
+            ui::setBody(window,body);
+        }
+        numeral=ui::face(window,58,FW_SEMIBOLD);
+        heading=ui::face(window,ui::titleSize,FW_SEMIBOLD);
+        section=ui::face(window,ui::sectionSize,FW_SEMIBOLD);
+        if(heading) SendMessageW(item(HEADING), WM_SETFONT, WPARAM(heading), TRUE);
+        if(section) for (int id : {SCREEN_TITLE, INPUT_TITLE, RECORD_TAKE, DESTINATION, SUMMARY})
             SendMessageW(item(id), WM_SETFONT, WPARAM(section), TRUE);
         if (contrast) ShowWindow(item(BRAND_MARK), SW_HIDE);
         else for (int id : {PICK, CONFIRM, FOLDER, OPEN_PROJECT, RECORD_TAKE, IDCANCEL})
@@ -643,8 +644,8 @@ class Panel {
             int id = GetDlgCtrlID(control);
             bool warning = (id==SPACE_LEFT && !self->enough()) ||
                 ((id==MIC || id==CAMERA || id==MIX) && self->denied(id));
-            bool hint = id==VIEW_LABEL || id==AUDIO_HINT || id==SCREEN_HINT || id==LOCAL_HINT || id==SPACE_LEFT;
-            SetTextColor(dc, warning ? RGB(170,30,56) : hint ? RGB(91,86,104) : RGB(36,31,47));
+            bool hint = id==VIEW_LABEL || id==AUDIO_HINT || id==SCREEN_HINT || id==LOCAL_HINT || id==SPACE_LEFT || id==MIC_LEVEL || id==MIX_LEVEL;
+            SetTextColor(dc, warning ? ui::error : hint ? ui::secondary : ui::ink);
             SetBkColor(dc, RGB(255,255,255));
             return INT_PTR(GetStockObject(WHITE_BRUSH));
         }
@@ -676,6 +677,7 @@ class Panel {
             if (self->session && !self->finished && !self->cancelling)
                 self->host.cancel(self->session);
             self->closeInputs();
+            DeleteObject(self->body);
             DeleteObject(self->numeral);
             DeleteObject(self->heading);
             DeleteObject(self->section);

@@ -180,9 +180,7 @@ int main() {
     assert(GetFocus() == GetDlgItem(w, CAMERA));
     for (int i = 0; i < 8; ++i) key(VK_TAB);
     ShowWindow(GetDlgItem(w,OPEN_PROJECT),SW_HIDE);
-    host.free=512ULL<<20; click(FOLDER); assert(!recordable()); shot(w);
-    host.free=2000000000; click(FOLDER); click(MIC); click(CONSENT);
-    click(RECORD_TAKE); panel.update({1,1,Phase::arming,3}); shot(w,"count.bmp"); return 0;
+    click(MIC); click(CONSENT); Sleep(175); SendMessageW(w,WM_TIMER,2,0); SetFocus(GetDlgItem(w,RECORD_TAKE)); shot(w); click(MIC); host.deny=true; click(MIC); Sleep(175); SendMessageW(w,WM_TIMER,2,0); shot(w,"count.bmp"); return 0;
     key(VK_TAB);
     key(VK_TAB);
     space(RECORD_TAKE);

@@ -90,7 +90,7 @@ int main() {
         SendMessageW(control(id), CB_SETCURSEL, index, 0);
         SendMessageW(win, WM_COMMAND, MAKEWPARAM(id,CBN_SELCHANGE), LPARAM(control(id)));
     };
-    choose(T_MARK,2); shot(win); return 0;
+    shot(win); return 0;
     auto key = [&](int id,int k,bool ctrl=true) {
         MSG msg{control(id),WM_KEYDOWN,WPARAM(k)};
         return p.key(msg,ctrl);

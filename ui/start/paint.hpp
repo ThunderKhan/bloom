@@ -1,5 +1,6 @@
 #pragma once
 #include "canvas.hpp"
+#include "../type.hpp"
 #include <cmath>
 
 namespace bloom::start {
@@ -21,12 +22,12 @@ inline void paintAction(Canvas& canvas, const DRAWITEMSTRUCT& d, bool primary, i
         return RGB(mix(GetRValue(a),GetRValue(b)),mix(GetGValue(a),GetGValue(b)),mix(GetBValue(a),GetBValue(b)));
     };
     const COLORREF fill = disabled ? RGB(242,241,245) :
-        primary ? (pressed ? RGB(153,19,62) : tint(RGB(194,31,80),RGB(159,15,57))) :
+        primary ? (pressed ? RGB(153,19,62) : tint(ui::accent,RGB(159,15,57))) :
         pressed ? RGB(251,233,240) : tint(white,RGB(255,240,245));
     const COLORREF ink = disabled ? RGB(106,103,116) :
-        primary ? white : RGB(40,35,49);
+        primary ? white : ui::ink;
     const COLORREF edge = primary || disabled ? fill :
-        pressed ? RGB(194,31,80) : tint(RGB(141,136,150),RGB(194,31,80));
+        pressed ? ui::accent : tint(ui::border,ui::accent);
 
     FillRect(dc, &box, reinterpret_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)));
     SelectObject(dc, GetStockObject(DC_BRUSH));
@@ -55,7 +56,7 @@ inline void paintAction(Canvas& canvas, const DRAWITEMSTRUCT& d, bool primary, i
     if(canvas.paint(dc,d.rcItem,[&](Canvas& c){
         float x=float(box.left),y=float(box.top),w=float(box.right-box.left),height=float(box.bottom-box.top);
         float ring=focus ? 2*dpi : 0;
-        c.rect(x,y,w,height,7*dpi,fill,focus && !primary ? RGB(177,22,68) : edge,
+        c.rect(x,y,w,height,7*dpi,fill,focus && !primary ? ui::focus : edge,
                primary ? 0.f : focus ? ring : dpi);
         if (focus && primary) {
             float pad=3*dpi;
@@ -69,7 +70,7 @@ inline void paintAction(Canvas& canvas, const DRAWITEMSTRUCT& d, bool primary, i
         if(!icon) return;
         float a=x+(w-measured.right-lead)/2,b=y+(height-diameter)/2;
         float u=diameter/16.f;
-        auto stroke=(primary||disabled)?ink:tint(ink,RGB(185,24,72));
+        auto stroke=(primary||disabled)?ink:tint(ink,ui::accent);
         auto line=[&](float l,float t,float r,float end){ c.line(a+l*u,b+t*u,a+r*u,b+end*u,stroke,1.4f*u); };
         if(mark==ActionMark::Record) c.circle(a+8*u,b+8*u,8*u,ink);
         else if(mark==ActionMark::Screen) {
@@ -112,11 +113,11 @@ inline void paintBrand(Canvas& canvas, const DRAWITEMSTRUCT& d) {
     circle(0,-29,19,RGB(251,126,163));
     circle(25,-14,19,RGB(244,81,132));
     circle(25,14,19,RGB(224,47,104));
-    circle(0,29,19,RGB(194,31,80));
+    circle(0,29,19,ui::accent);
     circle(-25,14,19,RGB(174,22,74));
     circle(-25,-14,19,RGB(222,52,117));
     circle(0,0,17,RGB(255,255,255));
-    circle(0,0,10,RGB(194,31,80));
+    circle(0,0,10,ui::accent);
     };
     if(!canvas.paint(dc,box,[&](Canvas& c){ petals(&c); })) petals(nullptr);
     RestoreDC(dc, saved);
@@ -158,7 +159,7 @@ inline void drawMeter(const DRAWITEMSTRUCT& d,unsigned level,bool contrast) {
         RECT bar{i*w/12,h/5,(i+1)*w/12-2,h-h/5};
         bool active=level*12>unsigned(i*100);
         SetDCBrushColor(dc,contrast ? GetSysColor(active?COLOR_BTNTEXT:COLOR_BTNFACE) :
-            active ? RGB(188,30,73) : RGB(231,227,230));
+            active ? ui::accent : RGB(231,227,230));
         FillRect(dc,&bar,reinterpret_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
     }
     RestoreDC(dc,saved);

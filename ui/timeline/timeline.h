@@ -158,6 +158,7 @@ class Panel {
     bloom::start::CheckRow rows[2]{};
     bloom::start::ChoiceFace faces[3]{};
     bool themed{};
+    HFONT body{}, section{};
     Host& host;
     View view;
     HWND win{};
@@ -500,10 +501,11 @@ class Panel {
         try {
             if(p->themed) {
                 if(msg==WM_CTLCOLORDLG) return INT_PTR(GetStockObject(WHITE_BRUSH));
-                if(msg==WM_CTLCOLORSTATIC || msg==WM_CTLCOLORBTN) {
+                if(msg==WM_CTLCOLORSTATIC || msg==WM_CTLCOLORBTN || msg==WM_CTLCOLOREDIT) {
                     HDC dc=reinterpret_cast<HDC>(w);
                     SetBkColor(dc,RGB(255,255,255));
-                    SetTextColor(dc,RGB(36,31,47));
+                    int id=GetDlgCtrlID(HWND(l));
+                    SetTextColor(dc,id==T_SIZE_HINT ? bloom::ui::secondary : bloom::ui::ink);
                     return INT_PTR(GetStockObject(WHITE_BRUSH));
                 }
                 if(msg==WM_DRAWITEM && reinterpret_cast<DRAWITEMSTRUCT*>(l)->CtlType==ODT_BUTTON) {
@@ -526,7 +528,11 @@ class Panel {
 public:
     Panel(Host& h, View initial) : host(h), view(std::move(initial)) {}
     Panel(const Panel&) = delete;
-    ~Panel() { if (win) DestroyWindow(win); }
+    ~Panel() {
+        if (win) DestroyWindow(win);
+        if (body) DeleteObject(body);
+        if (section) DeleteObject(section);
+    }
     HWND create(HWND parent) {
         INITCOMMONCONTROLSEX init{sizeof init, ICC_BAR_CLASSES};
         check(!win && InitCommonControlsEx(&init), L"Cannot initialize controls.");
@@ -535,6 +541,14 @@ public:
         HIGHCONTRASTW hc{sizeof(hc)};
         themed=SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(hc),&hc,0) && !(hc.dwFlags&HCF_HIGHCONTRASTON);
         if(themed) {
+            body=bloom::ui::face(win,bloom::ui::bodySize);
+            section=bloom::ui::face(win,bloom::ui::sectionSize,FW_SEMIBOLD);
+            bloom::ui::setBody(win,body);
+            if(section) for(int id : {T_PLAY_LABEL,T_MARK_LABEL,T_TRACK_LABEL,T_CLOCK,T_SAVE})
+                send(id,WM_SETFONT,WPARAM(section),TRUE);
+            const int inset=MulDiv(7,GetDpiForWindow(win),96);
+            for(int id : {T_IN,T_OUT,T_AT,T_X,T_Y,T_SIZE,T_GAIN})
+                send(id,EM_SETMARGINS,EC_LEFTMARGIN|EC_RIGHTMARGIN,MAKELPARAM(inset,inset));
             int i=0;
             for(int id:{T_MOTION,T_MUTE}) {
                 auto& row=rows[i++];
