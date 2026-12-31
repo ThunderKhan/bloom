@@ -226,6 +226,11 @@ int main() {
     assert(GetScrollPos(w,SB_HORZ)==0);
     SendMessageW(w,WM_VSCROLL,SB_BOTTOM,0);
     assert(GetScrollPos(w,SB_VERT)>0);
+    RECT bottomButton{}, clipped{};
+    GetWindowRect(GetDlgItem(w,RECORD_TAKE),&bottomButton);
+    MapWindowPoints(nullptr,w,reinterpret_cast<POINT*>(&bottomButton),2);
+    GetClientRect(w,&clipped);
+    assert(bottomButton.top>=0 && bottomButton.bottom<=clipped.bottom-4);
     choose();
     RECT camera{}, viewport{};
     GetClientRect(w,&viewport);
