@@ -155,6 +155,7 @@ inline void replaceZoom(std::vector<Zoom>& zooms, size_t index, Zoom moved, Time
 
 class Panel {
     bloom::start::Canvas canvas;
+    bloom::start::CheckRow rows[2]{};
     bloom::start::ChoiceFace faces[3]{};
     bool themed{};
     Host& host;
@@ -512,6 +513,13 @@ public:
         themed=SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(hc),&hc,0) && !(hc.dwFlags&HCF_HIGHCONTRASTON);
         if(themed) {
             int i=0;
+            for(int id:{T_MOTION,T_MUTE}) {
+                auto& row=rows[i++];
+                row.canvas=&canvas;
+                row.mark.value=100;
+                SetWindowSubclass(item(id),bloom::start::CheckRow::proc,1,reinterpret_cast<DWORD_PTR>(&row));
+            }
+            i=0;
             for(int id:{T_MARK,T_LAYOUT,T_TRACK}) {
                 auto& face=faces[i++];
                 face.canvas=&canvas;
