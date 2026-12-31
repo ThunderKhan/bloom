@@ -11,11 +11,11 @@ BEGIN
     RTEXT "", T_CLOCK, 344, 10, 108, 14
     LTEXT "Trim start (s)", -1, 12, 34, 72, 12
     EDITTEXT T_IN, 90, 30, 100, 20, ES_AUTOHSCROLL
-    LTEXT "Set start", -1, 202, 34, 54, 12
+    LTEXT "Start point", -1, 202, 34, 54, 12
     CONTROL "", T_START, "msctls_trackbar32", WS_TABSTOP, 260, 30, 192, 20
     LTEXT "Trim end (s)", -1, 12, 58, 72, 12
     EDITTEXT T_OUT, 90, 54, 100, 20, ES_AUTOHSCROLL
-    LTEXT "Set end", -1, 202, 58, 54, 12
+    LTEXT "End point", -1, 202, 58, 54, 12
     CONTROL "", T_END, "msctls_trackbar32", WS_TABSTOP, 260, 54, 192, 20
 
     LTEXT "Scene or zoom", -1, 12, 88, 72, 12
@@ -25,9 +25,9 @@ BEGIN
     EDITTEXT T_AT, 90, 108, 70, 20, ES_AUTOHSCROLL
     LTEXT "Layout", -1, 168, 112, 36, 12
     COMBOBOX T_LAYOUT, 206, 108, 96, 98, CBS_DROPDOWNLIST | WS_TABSTOP
-    LTEXT "Center X (0-1)", -1, 12, 136, 72, 12
+    LTEXT "Horizontal (0-1)", -1, 12, 136, 72, 12
     EDITTEXT T_X, 90, 132, 70, 20, ES_AUTOHSCROLL
-    LTEXT "Center Y (0-1)", -1, 12, 160, 72, 12
+    LTEXT "Vertical (0-1)", -1, 12, 160, 72, 12
     EDITTEXT T_Y, 90, 156, 70, 20, ES_AUTOHSCROLL
     LTEXT "Bubble size", -1, 12, 184, 72, 12
     EDITTEXT T_SIZE, 90, 180, 70, 20, ES_AUTOHSCROLL

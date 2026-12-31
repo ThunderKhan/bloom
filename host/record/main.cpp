@@ -146,11 +146,11 @@ public:
         bool tray=routes.readyFor(initial,false,true);
         if(!key && !tray) { strip.close(); return 0; }
         stopHint=key ? L"Press Ctrl+Alt+S." : L"Double-click the Bloom tray icon.";
-        std::wstring help=L"Select Start test. Within 30 seconds, try this control.\n";
+        std::wstring help=L"Select Start test, then do this within 30 seconds.\n";
         help+=stopHint;
         if(key && tray) help+=L" Or double-click the Bloom tray icon.";
         help+=s.options.seconds ? L" The countdown will begin." : L" Recording will start immediately.";
-        help+=L"\n\nUse the same control to stop recording. Bloom records the entire screen "
+        help+=L"\n\nThe countdown starts when the test succeeds. Use the same control to stop. Bloom records the entire screen "
               L"and all enabled sources, even when hidden.\n\n"+routes.help();
         if(!recorderDialog(panel,L"Check how to stop recording",help,L"Start test") ||
            !valid(s)) { strip.close(); return 0; }

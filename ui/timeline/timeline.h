@@ -441,7 +441,8 @@ class Panel {
         if (msg == WM_PAINT) {
             PAINTSTRUCT ps{};
             auto dc = BeginPaint(h, &ps);
-            FillRect(dc, &ps.rcPaint, GetSysColorBrush(COLOR_BTNFACE));
+            if (p.themed) SetDCBrushColor(dc, RGB(39,34,44));
+            FillRect(dc, &ps.rcPaint, p.themed ? reinterpret_cast<HBRUSH>(GetStockObject(DC_BRUSH)) : GetSysColorBrush(COLOR_BTNFACE));
             try { p.draw(dc); } catch (...) { p.announce(L"Preview unavailable."); }
             EndPaint(h, &ps);
             return 0;
