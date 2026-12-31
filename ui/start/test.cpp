@@ -78,7 +78,22 @@ void checkEdges(HWND owner) {
     DeleteDC(dc); ReleaseDC(owner,screen);
 }
 
+static void checkPalette() {
+    auto onWhite=[](COLORREF color) {
+        auto linear=[](double byte) {
+            double v=byte/255.;
+            return v<=.04045 ? v/12.92 : std::pow((v+.055)/1.055,2.4);
+        };
+        double y=.2126*linear(GetRValue(color))+.7152*linear(GetGValue(color))+.0722*linear(GetBValue(color));
+        return 1.05/(y+.05);
+    };
+    using namespace bloom::ui;
+    for(auto color : {ink,secondary,error,accent}) assert(onWhite(color)>=4.5);
+    for(auto color : {focus,border}) assert(onWhite(color)>=3.);
+}
+
 int main() {
+    checkPalette();
     DWORD pixels[64*64]{};
     smoothCorners(pixels,64,64,10);
     assert(pixels[0]==0xffffff && pixels[32]==0 && pixels[63*64+63]==pixels[0]);

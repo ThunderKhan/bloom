@@ -78,6 +78,8 @@ int main() {
     };
     auto set = [&](int id,const wchar_t* value){ SetWindowTextW(control(id), value); };
     auto get = [&](int id){ wchar_t text[256]; GetWindowTextW(control(id),text,256); return wstring(text); };
+    for(int id : {T_IN,T_OUT,T_AT,T_X,T_Y,T_SIZE,T_GAIN})
+        assert(GetWindowLongW(control(id),GWL_STYLE) & ES_RIGHT);
     assert(name(control(T_SAVE)) == L"Save");
     assert(name(control(T_X)).find(L"Center X") != wstring::npos);
     assert(get(T_MARK) == L"Camera bubble   0 to 2 s");

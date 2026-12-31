@@ -94,6 +94,19 @@ int main() {
     assert(!IsWindowVisible(w) && !strip.previewHost());
     assert(read(14).find(L"Unavailable Ctrl+Alt: 1") != std::wstring::npos);
     assert(read(11) == L"00:00:03");
+    {
+        HWND timer=GetDlgItem(w,11);
+        RECT bounds{};
+        GetClientRect(timer,&bounds);
+        HDC dc=GetDC(timer);
+        auto old=SelectObject(dc,reinterpret_cast<HFONT>(SendMessageW(timer,WM_GETFONT,0,0)));
+        SIZE narrow{}, wide{};
+        assert(GetTextExtentPoint32W(dc,L"11:11:11",8,&narrow));
+        assert(GetTextExtentPoint32W(dc,L"88:88:88",8,&wide));
+        assert(narrow.cx==wide.cx && wide.cx<=bounds.right && wide.cy<=bounds.bottom);
+        SelectObject(dc,old);
+        ReleaseDC(timer,dc);
+    }
     assert(!strip.updateClock(3999999));
     assert(strip.updateClock(4000000) && read(11)==L"00:00:04");
     assert(read(first)==L"Screen" && read(first+4)==L"Pause");

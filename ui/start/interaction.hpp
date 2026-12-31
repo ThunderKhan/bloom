@@ -1,5 +1,6 @@
 #pragma once
 #include "canvas.hpp"
+#include "../type.hpp"
 #include <commctrl.h>
 #pragma comment(lib, "comctl32.lib")
 
@@ -66,18 +67,18 @@ struct CheckRow {
         bool focus=(state&BST_FOCUS) && !(SendMessageW(w,WM_QUERYUISTATE,0,0)&UISF_HIDEFOCUS);
         int row=r.bottom, size=MulDiv(18,dpi,96);
         int inset=(row-size)/2, gap=MulDiv(8,dpi,96);
-        auto white=RGB(255,255,255), accent=RGB(185,24,72);
-        auto ink=active ? (unavailable ? RGB(156,27,48) : RGB(39,35,46)) : RGB(105,100,110);
+        auto white=RGB(255,255,255), accent=ui::accent;
+        auto ink=active ? (unavailable ? ui::error : ui::ink) : RGB(105,100,110);
         int hot=active ? hover.value : 0;
         FillRect(dc,&r,reinterpret_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)));
         SelectObject(dc,GetStockObject(DC_BRUSH));
         SelectObject(dc,GetStockObject(DC_PEN));
         auto panel=pushed?RGB(249,224,232):blend(white,RGB(253,240,244),hot);
         int x=inset,y=inset;
-        auto edge=on ? (active?accent:RGB(112,107,117)) : blend(RGB(133,127,138),accent,hot);
+        auto edge=on ? (active?accent:RGB(112,107,117)) : blend(ui::border,accent,hot);
         float scale=size/18.f;
         if(!canvas || !canvas->paint(dc,r,[&](Canvas& c){
-            c.rect(0,0,float(r.right),float(row),6*scale,panel,accent,focus?2*scale:0);
+            c.rect(0,0,float(r.right),float(row),6*scale,panel,ui::focus,focus?2*scale:0);
             c.rect(float(x),float(y),float(size),float(size),4*scale,on?edge:white,edge,on?0:1.4f*scale);
             if(on) {
                 float t=mark.value/100.f;
@@ -85,7 +86,7 @@ struct CheckRow {
                 c.line(x+7.5f*scale,y+12.5f*scale,x+(10+4*t)*scale,y+(10-4*t)*scale,white,2.1f*scale);
             }
         })) {
-            SetDCBrushColor(dc,panel); SetDCPenColor(dc,focus?accent:panel);
+            SetDCBrushColor(dc,panel); SetDCPenColor(dc,focus?ui::focus:panel);
             RoundRect(dc,0,0,r.right,row,row/3,row/3);
             if(focus) RoundRect(dc,1,1,r.right-1,row-1,row/3,row/3);
             SetDCPenColor(dc,edge);
@@ -145,8 +146,8 @@ struct ChoiceFace {
         int saved=SaveDC(dc);
         bool open=SendMessageW(w,CB_GETDROPPEDSTATE,0,0)!=0;
         bool enabled=IsWindowEnabled(w), focused=GetFocus()==w || open;
-        auto stroke=focused?RGB(181,25,72):hot&&enabled?RGB(92,78,94):enabled?RGB(141,136,150):RGB(205,201,207);
-        auto text=enabled?RGB(36,31,47):RGB(102,97,108);
+        auto stroke=focused?ui::focus:hot&&enabled?RGB(92,78,94):enabled?ui::border:RGB(205,201,207);
+        auto text=enabled?ui::ink:RGB(102,97,108);
         float u=GetDpiForWindow(w)/96.f;
         if(!canvas->paint(dc,r,[&](Canvas& c){
             c.rect(0,0,float(r.right),float(r.bottom),7*u,enabled?RGB(255,255,255):RGB(245,244,245),
