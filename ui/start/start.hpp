@@ -577,7 +577,8 @@ class Panel {
         heading=ui::face(window,ui::titleSize,FW_SEMIBOLD);
         section=ui::face(window,ui::sectionSize,FW_SEMIBOLD);
         if(heading) SendMessageW(item(HEADING), WM_SETFONT, WPARAM(heading), TRUE);
-        if(section) for (int id : {SCREEN_TITLE, INPUT_TITLE, RECORD_TAKE, DESTINATION, SUMMARY})
+        // SUMMARY stays native in high contrast. Otherwise refresh fits its font.
+        if(section) for (int id : {SCREEN_TITLE, INPUT_TITLE, RECORD_TAKE, DESTINATION})
             SendMessageW(item(id), WM_SETFONT, WPARAM(section), TRUE);
         if (contrast) ShowWindow(item(BRAND_MARK), SW_HIDE);
         else for (int id : {PICK, CONFIRM, FOLDER, OPEN_PROJECT, RECORD_TAKE, IDCANCEL})
