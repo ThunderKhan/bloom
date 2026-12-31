@@ -4,7 +4,7 @@
 
 namespace bloom::start {
 
-inline void paintAction(Canvas& canvas, const DRAWITEMSTRUCT& d, bool primary, int heat) {
+inline void paintAction(Canvas& canvas, const DRAWITEMSTRUCT& d, bool primary, int heat, bool screen=false, bool folder=false, bool record=false) {
     HDC dc = d.hDC;
     const int saved = SaveDC(dc);
     if (!saved) return;
@@ -44,13 +44,12 @@ inline void paintAction(Canvas& canvas, const DRAWITEMSTRUCT& d, bool primary, i
     if (d.itemState & ODS_NOACCEL) flags |= DT_HIDEPREFIX;
     RECT content = box;
     InflateRect(&content, -h/6, 0);
-    const bool screen=d.CtlID==PICK, folder=d.CtlID==FOLDER;
     RECT measured{};
     DrawTextW(dc,label,-1,&measured,DT_CALCRECT|DT_SINGLELINE);
     float dpi=GetDpiForWindow(d.hwndItem)/96.f;
     int diameter=primary ? h/4 : int(17*dpi);
     int lead=diameter+int(8*dpi);
-    bool icon=(primary||screen||folder) && measured.right+lead<=content.right-content.left;
+    bool icon=(record||screen||folder) && measured.right+lead<=content.right-content.left;
     if(canvas.paint(dc,d.rcItem,[&](Canvas& c){
         float x=float(box.left),y=float(box.top),w=float(box.right-box.left),height=float(box.bottom-box.top);
         float ring=focus ? 2*dpi : 0;

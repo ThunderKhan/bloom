@@ -186,6 +186,8 @@ public:
                 bool tray=msg.message==live::trayMessage && msg.wParam==1 && msg.lParam==WM_LBUTTONDBLCLK;
                 if(key || tray) {
                     if (!testing) { cancel(1); continue; }
+                    // A hotkey can arrive before a lower-priority timeout message.
+                    if (cancelled || job->locked || now()>=deadline) { report(); continue; }
                     auto s=job->in.selection;
                     live::Snapshot initial{1,2,live::State::Recording,live::Scene(s.scene),
                         true,bool(s.camera),bool(s.mic),bool(s.mix),0,0};

@@ -633,7 +633,7 @@ class Panel {
             }
             if (data.CtlType==ODT_BUTTON) {
                 for(int i=0;i<6;++i) if (wp==WPARAM(actions[i])) {
-                    paintAction(self->canvas,data, wp==RECORD_TAKE,self->heat[i].value); return TRUE;
+                    paintAction(self->canvas,data, wp==RECORD_TAKE,self->heat[i].value,wp==PICK,wp==FOLDER,wp==RECORD_TAKE); return TRUE;
                 }
                 return FALSE;
             }
@@ -688,7 +688,7 @@ public:
         } else if (!cancelling) {
             if (countdown && s.remainingSeconds >= *countdown) return;
             countdown = s.remainingSeconds;
-            SetDlgItemTextW(window,VIEW_LABEL,L"Press Esc to cancel");
+            SetDlgItemTextW(window,VIEW_LABEL,L"Your screen and sources are locked in");
             InvalidateRect(item(PREVIEW),nullptr,FALSE);
             status(s.remainingSeconds ? L"Recording in " + to_wstring(s.remainingSeconds) +
                 (s.remainingSeconds==1 ? L" second. Esc cancels." : L" seconds. Esc cancels.") :
