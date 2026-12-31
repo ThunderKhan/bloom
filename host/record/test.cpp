@@ -4,6 +4,28 @@
 
 using namespace bloom::record;
 
+void commandGuards() {
+    using bloom::live::Command;
+    Input in{};
+    in.selection={1,2,3,4,5,bloom::start::Scene::bubble,true,{}};
+    Job job(nullptr,std::move(in));
+    assert(!job.post({1,1,Command::Stop,{}}));
+    assert(!job.post({2,2,Command::Stop,{}}));
+    for(int i=0;i<7;++i) assert(job.post({1,2,Command::Mark,{}}));
+    assert(!job.post({1,2,Command::Mark,{}}));
+    assert(job.post({1,2,Command::Stop,{}}));
+    assert(job.stopPending());
+    for(int i=0;i<7;++i) {
+        auto r=job.next();
+        assert(r && r->command==Command::Mark);
+    }
+    auto last=job.next();
+    assert(last && last->command==Command::Stop);
+    assert(!job.post({1,2,Command::Stop,{}}));
+    assert(!job.post({1,2,Command::Resume,{}}));
+    assert(!job.next());
+}
+
 void sessionGuards() {
     Session s;
     assert(!s.send(Start));
@@ -156,6 +178,7 @@ int wmain(int argc,wchar_t** argv) {
         assert(argc==2);
         winrt::init_apartment();
         winrt::check_hresult(MFStartup(MF_VERSION));
+        commandGuards();
         sessionGuards();
         exercise(std::filesystem::path(argv[1])/"F1.bloom");
         winrt::check_hresult(MFShutdown());

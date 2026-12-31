@@ -11,6 +11,7 @@ struct Job {
     std::atomic<bool> abort{}, locked{}, done{};
     std::mutex gate;
     std::deque<live::Request> commands;
+    bool stopAccepted{}; // Protected by gate for the lifetime of this take.
     std::deque<live::Snapshot> replies;
     std::thread worker;
     std::atomic<Time> elapsed{};
@@ -37,8 +38,13 @@ struct Job {
     }
     bool post(live::Request r) {
         std::lock_guard lock(gate);
-        if(done || r.id!=1 || r.generation!=2 || commands.size()>=8) return false;
+        if(done || stopAccepted || r.id!=1 || r.generation!=2) return false;
+        // Keep FIFO acknowledgements and reserve the last slot for Stop.
+        constexpr size_t capacity=8;
+        const bool stop=r.command==live::Command::Stop;
+        if(commands.size()>=(stop ? capacity : capacity-1)) return false;
         commands.push_back(r);
+        stopAccepted=stop;
         return true;
     }
     std::optional<live::Request> next() {
