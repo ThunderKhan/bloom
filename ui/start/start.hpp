@@ -91,7 +91,7 @@ protected:
 class Panel {
     Host& host;
     HWND window{};
-    HFONT heading{}, section{};
+    HFONT heading{}, section{}, numeral{};
     bool contrast{};
     unsigned levels[2]{};
     UINT_PTR animationTimer{};
@@ -172,7 +172,7 @@ class Panel {
                 index(DISPLAY)<0 ? L"Select the matching display number." : L"Confirm the display number to continue.");
         else if (!enough()) status(L"Change folder to save on another drive.");
         else if (!checked(CONSENT)) status(L"Check the box above to confirm your choices.");
-        else status(L"Next, test how to stop recording.");
+        else status(L"Test Stop first. Recording follows the countdown.");
     }
     void meters() {
         if (take.camera && !session) InvalidateRect(item(PREVIEW), nullptr, FALSE);
@@ -203,6 +203,16 @@ class Panel {
         if(!canvas.paint(dc,area,[&](Canvas& c){
             c.rect(0,0,w,h,0,RGB(32,29,35),0,0);
             c.rect(x,y,fw,fh,4*u,RGB(48,42,51),RGB(93,82,94),u);
+            // Keep the center clear for the screen name and resolution.
+            if(!compact && u>0) for(float dx=0;dx<fw/2-9*u;dx+=16*u) {
+                for(float dy=0;dy<fh/2-9*u;dy+=16*u) {
+                    if(dx<78*u && dy<54*u) continue;
+                    for(float sx:{-1.f,1.f}) for(float sy:{-1.f,1.f}) {
+                        if((!dx && sx<0) || (!dy && sy<0)) continue;
+                        c.circle(w/2+sx*dx,h/2+sy*dy,u,RGB(82,71,84));
+                    }
+                }
+            }
             float guide=(std::min)({16*u,fw*.22f,fh*.22f});
             auto ink=selected?RGB(255,147,169):RGB(175,166,178);
             for(float dx:{-1.f,1.f}) for(float dy:{-1.f,1.f}) {
@@ -269,11 +279,18 @@ class Panel {
         };
         if (session && countdown) {
             dark(box);
-            SelectObject(dc,heading);
+            bool counting=!cancelling && *countdown && numeral && height>=32*unit;
+            if(counting) canvas.paint(dc,box,[&](Canvas& c){
+                float cx=width*.5f,cy=height*.5f;
+                c.rect(0,0,float(width),float(height),0,RGB(39,34,44),0,0);
+                c.circle(cx,cy,15.f*unit,RGB(251,126,163));
+                c.circle(cx,cy,14.25f*unit,RGB(54,41,55));
+            });
+            SelectObject(dc,counting ? numeral : heading);
             SetTextColor(dc,RGB(255,246,248));
             SetBkMode(dc,TRANSPARENT);
             auto title=cancelling ? wstring(L"Cancelling...") :
-                *countdown ? L"Starting in " + to_wstring(*countdown) : wstring(L"Starting...");
+                *countdown ? (counting ? L"" : L"Starting in ") + to_wstring(*countdown) : wstring(L"Starting...");
             DrawTextW(dc,title.c_str(),-1,&box,DT_SINGLELINE|DT_CENTER|DT_VCENTER);
         } else if (!live) frame(dc,box);
         else if (take.scene==Scene::screen) {
@@ -335,7 +352,7 @@ class Panel {
         SetDlgItemTextW(window,CONFIRM,L"Confirm screen");
         SetDlgItemTextW(window,VIEW_LABEL,session ? L"Preview paused while you test Stop" :
             denied(CAMERA) ? L"Camera unavailable" :
-            !take.camera ? take.display ? L"Layout preview only. No screen capture yet." : L"Your screen layout will appear here." :
+            !take.camera ? take.display ? L"Layout only. Screen capture has not started." : L"Your screen layout will appear here." :
             take.scene==Scene::screen ? L"Screen layout. Camera records separately." :
             take.scene==Scene::presenter ? L"Camera preview for presenter mode" :
             L"Layout preview with your camera");
@@ -361,14 +378,14 @@ class Panel {
               to_wstring((reserve + take.groupBudget() - folder.freeBytes + 1048575) >> 20) + L" MB." :
             ((folder.freeBytes-reserve)/take.groupBudget()<12 ? wstring(L"Under 1 min") :
              L"About "+to_wstring((folder.freeBytes-reserve)/take.groupBudget()/12)+L" min") +
-            L" available. Shared folders may expose recordings.";
+            L" available. Anyone with folder access can view the files.";
         SetDlgItemTextW(window, SPACE_LEFT, capacity.c_str());
         wstring summary = choices.empty() ? L"No display selected" : L"Display confirmation pending";
         for (auto& d : choices) if (take.display && d.id == take.display) summary = L"Display " + to_wstring(d.number);
-        if (take.camera) summary += L"  /  Camera";
-        if (take.mic) summary += L"  /  Microphone";
-        if (take.mix) summary += L"  /  Computer audio";
-        if (take.clicks) summary += L"  /  Click positions";
+        if (take.camera) summary += L"   \u00b7   Camera";
+        if (take.mic) summary += L"   \u00b7   Microphone";
+        if (take.mix) summary += L"   \u00b7   Computer audio";
+        if (take.clicks) summary += L"   \u00b7   Click positions";
         SetDlgItemTextW(window, SUMMARY, summary.c_str());
         meters();
     }
@@ -530,6 +547,8 @@ class Panel {
         GetClientRect(window, &client);
         SCROLLINFO info{sizeof(info), SIF_RANGE | SIF_PAGE, 0, fullHeight - 1, UINT(client.bottom)};
         SetScrollInfo(window, SB_VERT, &info, TRUE);
+        numeral = CreateFontW(-MulDiv(58, GetDpiForWindow(window), 96), 0, 0, 0, FW_SEMIBOLD,
+            FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
         heading = CreateFontW(-MulDiv(20, GetDpiForWindow(window), 96), 0, 0, 0, FW_SEMIBOLD,
             FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
         SendMessageW(item(HEADING), WM_SETFONT, WPARAM(heading), TRUE);
@@ -647,6 +666,7 @@ class Panel {
             if (self->session && !self->finished && !self->cancelling)
                 self->host.cancel(self->session);
             self->closeInputs();
+            DeleteObject(self->numeral);
             DeleteObject(self->heading);
             DeleteObject(self->section);
             self->window = nullptr;
@@ -688,10 +708,10 @@ public:
         } else if (!cancelling) {
             if (countdown && s.remainingSeconds >= *countdown) return;
             countdown = s.remainingSeconds;
-            SetDlgItemTextW(window,VIEW_LABEL,L"Your screen and sources are locked in");
+            SetDlgItemTextW(window,VIEW_LABEL,L"Press Esc to cancel the countdown.");
             InvalidateRect(item(PREVIEW),nullptr,FALSE);
             status(s.remainingSeconds ? L"Recording in " + to_wstring(s.remainingSeconds) +
-                (s.remainingSeconds==1 ? L" second. Esc cancels." : L" seconds. Esc cancels.") :
+                (s.remainingSeconds==1 ? L" second." : L" seconds.") :
                 wstring(L"Starting recording..."));
         }
     }

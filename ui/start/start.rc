@@ -25,7 +25,7 @@ BEGIN
     AUTOCHECKBOX "Computer audio", MIX, 254, 124, 110, 20
     CONTROL "", MIX_BAR, "Static", SS_OWNERDRAW, 364, 130, 52, 8
     RTEXT "Off", MIX_LEVEL, 418, 128, 32, 12
-    LTEXT "Sound from apps on this output", AUDIO_HINT, 276, 144, 174, 12
+    LTEXT "Includes every app on this output", AUDIO_HINT, 276, 144, 174, 12
     AUTOCHECKBOX "Save click positions for zoom effects", CLICKS, 254, 161, 196, 20
     LTEXT "Layout", OPTIONS_TITLE, 18, 205, 36, 12
     COMBOBOX LAYOUT, 56, 201, 102, 108, CBS_DROPDOWNLIST | WS_TABSTOP
@@ -35,9 +35,9 @@ BEGIN
     PUSHBUTTON "Change folder", FOLDER, 350, 229, 100, 21
     LTEXT "", DESTINATION, 18, 228, 322, 12, SS_PATHELLIPSIS | SS_NOPREFIX
     LTEXT "", SPACE_LEFT, 18, 241, 322, 12
-    AUTOCHECKBOX "I confirm these sources and folder. Hidden sources still record.", CONSENT, 12, 254, 438, 20
+    AUTOCHECKBOX "I confirm the sources and folder. Hidden sources still record.", CONSENT, 12, 254, 438, 20
     LTEXT "", STATUS_TEXT, 18, 279, 226, 23
     PUSHBUTTON "Open project...", OPEN_PROJECT, 260, 182, 90, 17
-    DEFPUSHBUTTON "Record", RECORD_TAKE, 340, 276, 110, 22
+    DEFPUSHBUTTON "Test and record", RECORD_TAKE, 340, 276, 110, 22
     PUSHBUTTON "Cancel", IDCANCEL, 254, 276, 76, 22
 END

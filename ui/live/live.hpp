@@ -59,12 +59,12 @@ struct Routes {
                (!take.camera || hot[2]) && (!(take.screen && take.camera) || (hot[1] && hot[3]));
     }
     std::wstring help() const {
-        std::wstring line = tray ? L"Right-click Bloom in the system tray for controls. Double-click to stop." : L"Tray unavailable.";
+        std::wstring line = tray ? L"Right-click the Bloom tray icon for controls. Double-click to stop." : L"Tray unavailable.";
         bool any = false;
         for (int i = 0; i < 7; ++i) {
             if (!hot[i]) {
-                if (!any) line += L"  Unavailable Ctrl+Alt:";
-                line += L" ";
+                if (!any) line += L"\r\nUnavailable Ctrl+Alt:";
+                line += any ? L", " : L" ";
                 line += keys[i];
                 any = true;
             }
@@ -204,7 +204,7 @@ class Strip {
         if (s.mic) tracks += L"Mic   ";
         if (s.mix) tracks += L"Computer audio";
         std::wstring line = paused ? L"Paused" : L"Recording";
-        line += L"  /  ";
+        line += L"   \u00b7   ";
         line += layouts[static_cast<int>(s.scene)];
         if (confirming) line += L"   Stop to finish or Esc to go back";
         else if (rejected) line += L"   Request refused. Try again.";
