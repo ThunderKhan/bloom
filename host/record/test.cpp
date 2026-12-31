@@ -148,7 +148,8 @@ void exercise(const std::filesystem::path& folder) {
             src.video[0].push(wall,screen);
             src.video[1].push(wall,camera);
             for(Time n=tick(at,48000);n<tick(end,48000);++n) {
-                int16_t a[]{int16_t(n%1000),0}, b[]{0,int16_t(-n%1000)};
+                // The pause at 96000 samples must not restart the waveform.
+                int16_t a[]{int16_t(n%997),0}, b[]{0,int16_t(-n%997)};
                 assert(src.pcm[0].add(n,a,1) && src.pcm[1].add(n,b,2));
             }
             pipeline.pump(end);

@@ -27,7 +27,7 @@ def check_audio(path: Path, start_us: int, end_us: int) -> None:
             require(len(data) == size * 4, f"{path}: truncated block at {offset}")
             for index, pair in enumerate(struct.iter_unpack("<hh", data), first + offset):
                 # Match test.cpp across both groups, including C++ signed remainder.
-                value = index % 1000
+                value = index % 997
                 expected = (value, value) if path.name == "mic.wav" else (0, -value)
                 if pair != expected:
                     raise ValueError(f"{path}: frame {index} expected {expected}, got {pair}")
